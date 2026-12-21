@@ -170,6 +170,28 @@ function _hubQueueChime() {
     }
 }
 
+// Rings again every 2 seconds until the window has focus, for 1 minute at most (VRCX stops at the same point).
+const HUB_QUEUE_REPEAT_MS = 2000, HUB_QUEUE_REPEAT_MAX_MS = 60000;
+let _hubQueueRepeat = 0;
+
+function hubQueueStopRepeat() {
+    clearInterval(_hubQueueRepeat);
+    _hubQueueRepeat = 0;
+    window.removeEventListener('focus', hubQueueStopRepeat);
+}
+
+function _hubQueueStartRepeat() {
+    hubQueueStopRepeat();
+    if (document.hasFocus()) return false;
+    const until = Date.now() + HUB_QUEUE_REPEAT_MAX_MS;
+    window.addEventListener('focus', hubQueueStopRepeat);
+    _hubQueueRepeat = setInterval(() => {
+        if (document.hasFocus() || Date.now() >= until) hubQueueStopRepeat();
+        else _hubQueueChime();
+    }, HUB_QUEUE_REPEAT_MS);
+    return true;
+}
+
 // The message always shows; the chime only with the queue alarm on (the hub flashes the taskbar too).
 function hubQueueReady(payload) {
     const location = String(payload?.location || '');
@@ -180,7 +202,8 @@ function hubQueueReady(payload) {
     if (typeof showToast === 'function') showToast(true, msg);
     if (typeof addLog === 'function') addLog(msg, 'ok');
     const chimed = !!payload?.alarm && _hubQueueChime();
-    window._hubLastQueueReady = { location, world, chimed };
+    const repeating = chimed && !!payload?.repeat && _hubQueueStartRepeat();
+    window._hubLastQueueReady = { location, world, chimed, repeating };
 }
 
 /* --- From VRCX: a clock beside friends you invited, or asked for an invite, in the last hour. --- */

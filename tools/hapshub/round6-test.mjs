@@ -1292,6 +1292,163 @@ section('map', async main => {
     await main.eval(`vrcFriendsData = window.__savedFriends; showTab(0)`);
 });
 
+section('vrcx december', async main => {
+    // The friends timeline is read from the database, so put two people in it.
+    const { DatabaseSync } = await import('node:sqlite');
+    const { readdirSync } = await import('node:fs');
+    const file = readdirSync(dir, { recursive: true }).map(String).filter(f => /\.db$/i.test(f)).map(f => join(dir, f)).find(f => {
+        const db = new DatabaseSync(f, { readOnly: true });
+        try { return !!db.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'friend_events'`).get(); } finally { db.close(); }
+    });
+    check('Dec: the timeline database is there', !!file);
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA busy_timeout = 5000');
+    const columns = db.prepare('PRAGMA table_info(friend_events)').all();
+    const add = (id, friend, name) => {
+        const row = { id, type: 'friend_online', timestamp: new Date().toISOString(), friend_id: friend, friend_name: name };
+        const use = columns.filter(c => c.name in row || (c.notnull && c.dflt_value === null));
+        db.prepare(`INSERT INTO friend_events (${use.map(c => c.name).join(',')}) VALUES (${use.map(() => '?').join(',')})`)
+            .run(...use.map(c => row[c.name] ?? (/INT/i.test(c.type) ? 0 : '')));
+    };
+    add('dec1', 'usr_dec_ann', 'Dec Ann'); add('dec2', 'usr_dec_bob', 'Dec Bob');
+    db.close();
+    const names = async (message, type) => {
+        await main.eval(`window.__seen[${JSON.stringify(type)}] = null; sendToCS(${JSON.stringify(message)})`);
+        const got = await waitSeen(main, type);
+        return { names: got.events.map(e => e.friendName).filter(n => /^Dec /.test(n)).sort().join(), total: got.total };
+    };
+    const today = await main.eval(`_todayDateStr()`);
+    const asks = [[{ action: 'getFriendTimeline', type: '' }, 'friendTimelineData'], [{ action: 'getFriendTimeline', type: 'friend_online' }, 'friendTimelineData']];
+    const both = [], one = [];
+    for (const [m, type] of asks) both.push(await names(m, type));
+    await main.eval(`ftlSetHidden('usr_dec_bob', 'Dec Bob', true)`);
+    await waitFor('the hidden list', () => main.eval(`ftlIsHidden('usr_dec_bob')`), 10000);
+    for (const [m, type] of asks) one.push(await names(m, type));
+    check('Dec: the friends timeline shows everyone, with and without a type', both.every(r => r.names === 'Dec Ann,Dec Bob' && r.total === 2), JSON.stringify(both));
+    check('Dec: a hidden person is left out, and out of the count', one.every(r => r.names === 'Dec Ann' && r.total === 1), JSON.stringify(one));
+    const live = await main.json(`(() => {
+        handleFriendTimelineEvent({ id: 'decLive', friendId: 'usr_dec_bob', type: 'friend_online', timestamp: new Date().toISOString() });
+        const out = { live: friendTimelineEvents.some(e => e.id === 'decLive'), button: document.getElementById('ftHiddenBtn').style.display !== 'none', saved: null };
+        ftlShowHidden(); out.modal = document.getElementById('ftlHiddenModal').innerText.includes('Dec Bob'); return out; })()`);
+    check('Dec: live events of a hidden person stay out, and the list names them', !live.live && live.button && live.modal, JSON.stringify(live));
+    check('Dec: hidden people are saved', savedSettings(dir).TimelineHiddenFriends?.usr_dec_bob === 'Dec Bob');
+    await main.eval(`ftlSetHidden('usr_dec_bob', '', false)`);
+    await waitFor('the empty list', () => main.eval(`!ftlIsHidden('usr_dec_bob') && !document.getElementById('ftlHiddenModal')`), 10000);
+    check('Dec: shown again, their events are back', (await names(...asks[0])).names === 'Dec Ann,Dec Bob');
+    for (const [message, type] of [[{ action: 'getFriendTimelineByDate', date: today, type: '' }, 'friendTimelineData'], [{ action: 'searchFriendTimeline', query: 'Dec ', date: '', offset: 0, type: '' }, 'friendTimelineSearchResults']]) {
+        const got = await names(message, type).catch(error => ({ names: error.message }));
+        check(`Dec: ${message.action} still answers`, got.names === 'Dec Ann,Dec Bob', JSON.stringify(got));
+    }
+
+    const world = await main.json(`(() => {
+        const user = currentVrcUser;
+        currentVrcUser = { id: 'usr_me', tags: [], ageVerified: true, ageVerificationStatus: '18+' };
+        const sent = []; const real = sendToCS; sendToCS = m => { sent.push(m); };
+        const out = {};
+        try {
+            document.getElementById('modalDetail').style.display = 'flex';
+            renderWorldSearchDetail({ id: 'wrld_dec', name: 'Dec World', authorId: 'usr_me', tags: ['author_tag_x', 'ai_code', 'system_approved'], instances: [], capacity: 8, rawJson: { aiDisclosure: 'Old' } });
+            out.badge = document.getElementById('wdfTagsView').innerText;
+            out.asked = sent.some(m => m.action === 'vrcGetWorldRating');
+            // An icon the font doesn't have shows its name as wide text. The dialog is still growing to full size here.
+            out.wideIcons = [...document.querySelectorAll('#modalDetail .msi')].filter(e => e.getBoundingClientRect().width > parseFloat(getComputedStyle(e).fontSize) * 1.6).map(e => e.textContent);
+            out.thumbs = [...document.querySelectorAll('[data-wd-rating] svg')].filter(e => e.getBoundingClientRect().width > 12).length;
+            editWdField('tags');
+            out.disclosure = document.getElementById('wdAiDisclosure').value;
+            out.checked = document.getElementById('wdAi_ai_code').checked;
+            const none = document.getElementById('wdAi_ai_none'); none.checked = true; none.onchange();
+            out.exclusive = !document.getElementById('wdAi_ai_code').checked;
+            document.getElementById('wdAiDisclosure').value = 'New';
+            saveWdField('tags', 'wrld_dec');
+            const save = sent.find(m => m.action === 'vrcUpdateWorld');
+            out.tags = save.tags; out.sentDisclosure = save.aiDisclosure;
+            onWorldRating({ worldId: 'wrld_dec', ok: true, value: 'like' });
+            out.liked = document.querySelector('[data-wd-rating="like"]').classList.contains('active');
+            document.querySelector('[data-wd-rating="like"]').click();
+            document.querySelectorAll('[data-wd-rating]').forEach(b => { b.disabled = false; });
+            document.querySelector('[data-wd-rating="dislike"]').click();
+            out.rates = sent.filter(m => m.action === 'vrcSetWorldRating').map(m => m.value);
+            saveWdField('name', 'wrld_dec');
+            out.nameKeepsTags = sent.filter(m => m.action === 'vrcUpdateWorld').pop();
+            out.age = mypInfosEditHtml().includes('mypPrivacy_ageVerificationStatus');
+            currentVrcUser.ageVerified = false;
+            out.noAge = !mypInfosEditHtml().includes('mypPrivacy_ageVerificationStatus');
+        } finally { sendToCS = real; currentVrcUser = user; closeWorldSearchDetail(); }
+        return out; })()`);
+    check('Dec: AI tags show, rule each other out and save with the disclosure', world.badge.includes('AI Code') && world.disclosure === 'Old' && world.checked && world.exclusive
+        && world.tags.join() === 'author_tag_x,ai_none,system_approved' && world.sentDisclosure === 'New', JSON.stringify(world));
+    check('Dec: saving the name leaves tags and disclosure alone', world.nameKeepsTags.tags.includes('ai_code') && !('aiDisclosure' in world.nameKeepsTags), JSON.stringify(world.nameKeepsTags));
+    check('Dec: rating a world, and taking it back', world.asked && world.liked && world.rates.join('|') === '|dislike', JSON.stringify(world.rates));
+    check('Dec: every icon in the world dialog is drawn', !world.wideIcons.length && world.thumbs === 2, JSON.stringify([world.wideIcons, world.thumbs]));
+    check('Dec: the age switch is only for age verified accounts', world.age && world.noAge);
+
+    const explore = await main.json(`(() => {
+        const sent = []; const real = sendToCS; sendToCS = m => { sent.push(m); };
+        const out = {};
+        try {
+            openExploreInstancesModal();
+            exiOnShelves({ ok: true, shelves: [{ id: 's1', title: 'Popular', subtitle: 'Busy now', pageSize: 5 }, { id: 's2', title: 'Groups' }] });
+            const item = (n, name) => ({ location: 'wrld_e' + n + ':1~region(eu)', userCount: 12, capacity: 40, ownerName: 'Owner', dominantLanguage: 'en', world: { id: 'wrld_e' + n, name } });
+            exiOnContent({ shelfId: 's1', ok: true, items: [item(1, '<b>One</b>'), item(1, 'Same')], nextCursor: 'c1' });
+            out.cards = document.querySelectorAll('#exiGrid [data-exi]').length;
+            out.text = document.getElementById('exiGrid').textContent; out.injected = !!document.querySelector('#exiGrid .cc-name b');
+            exiLoadMore();
+            exiOnContent({ shelfId: 's1', ok: true, append: true, items: [item(1, 'Same'), item(2, 'Two')], nextCursor: '' });
+            out.more = document.querySelectorAll('#exiGrid [data-exi]').length;
+            document.querySelector('#exiGrid button').click();
+            out.sent = sent.map(m => m.action + ':' + (m.cursor || m.location || ''));
+            out.moreHidden = document.getElementById('exiMore').style.display === 'none';
+            exiSelect('s2'); exiOnContent({ shelfId: 's2', ok: false }); out.failed = document.getElementById('exiGrid').innerText;
+            closeExploreInstancesModal();
+        } finally { sendToCS = real; }
+        return out; })()`);
+    check('Dec: Explore Instances lists, pages and joins', explore.cards === 1 && explore.more === 2 && !explore.injected && explore.text.includes('12/40') && explore.moreHidden
+        && explore.sent.includes('vrcGetExploreShelfContent:c1') && explore.sent.some(s => s.startsWith('vrcJoinFriend:wrld_e1:1')) && /Could not load/.test(explore.failed), JSON.stringify(explore));
+
+    const search = await main.json(`(() => {
+        localStorage.setItem('hapshub.searchRecent', JSON.stringify([{ s: 'friends', id: 'usr_r1', name: 'Recent Rita' }, { s: 'myWorlds', id: 'wrld_r2', name: 'Recent World' }, { s: 'settings', id: 'x', name: 'Bad' }]));
+        const input = document.getElementById('ssInput'); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true }));
+        const shown = [...document.querySelectorAll('.ss-item-name')].map(e => e.textContent);
+        document.querySelector('.ss-recent-remove').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        const left = [...document.querySelectorAll('.ss-item-name')].map(e => e.textContent);
+        document.querySelector('.ss-recent-clear').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        return { shown, left, cleared: localStorage.getItem('hapshub.searchRecent') }; })()`);
+    check('Dec: recent searches show, and can be removed or cleared', search.shown.join() === 'Recent Rita,Recent World' && search.left.join() === 'Recent World' && search.cleared === '[]', JSON.stringify(search));
+
+    const rest = await main.json(`(() => {
+        const user = currentVrcUser, focus = document.hasFocus; const out = {};
+        const sent = []; const real = sendToCS; sendToCS = m => { sent.push(m); };
+        try {
+            document.hasFocus = () => false;
+            hubQueueReady({ location: 'wrld_q:1', alarm: true, repeat: true }); out.repeating = window._hubLastQueueReady.repeating && !!_hubQueueRepeat;
+            window.dispatchEvent(new Event('focus')); out.stopped = !_hubQueueRepeat;
+            currentVrcUser = { id: 'usr_me', tags: [], hasSharedConnectionsOptOut: true };
+            netAskMutualSharing(); out.asks = !!document.getElementById('netSharingModal');
+            netEnableMutualSharing(); out.closed = !document.getElementById('netSharingModal');
+            out.sent = sent.find(m => m.action === 'vrcSetPrivacySettings')?.fields;
+            _netSharingPending = false;
+            netAskMutualSharing(); out.onceOnly = !document.getElementById('netSharingModal');
+        } finally { sendToCS = real; currentVrcUser = user; document.hasFocus = focus; }
+        out.slot = !!document.querySelector('#hubQueueRepeatSlot input[data-key="queue_alarm_repeat"]');
+        return out; })()`);
+    check('Dec: the queue alarm repeats until the window has focus', rest.repeating && rest.stopped && rest.slot, JSON.stringify(rest));
+    check('Dec: the mutual network offers to turn sharing on, once', rest.asks && rest.closed && rest.onceOnly && rest.sent?.hasSharedConnectionsOptOut === false, JSON.stringify(rest));
+
+    // VRCNext's Autostarts window and HapsHub's Start with VR switches are the same list.
+    const auto = await main.json(`(() => {
+        const keep = _astApps, loaded = _astLoaded; const sent = []; const real = sendToCS; sendToCS = m => { sent.push(m); };
+        try {
+            _astLoaded = false; _astApps = []; renderKnownVrApps([{ id: 'oyasumi', name: 'OyasumiVR', path: 'C:\\\\x\\\\OyasumiVR.exe' }]);
+            setKnownVrApp('oyasumi', true); const early = sent.length;
+            astOnState({ apps: [], stopTools: false });
+            setKnownVrApp('oyasumi', true); const on = { ..._astApps[0] };
+            _astApps[0].scope = 'all'; setKnownVrApp('oyasumi', false); const desktop = _astApps[0].scope;
+            return { early, on, desktop, saves: sent.filter(m => m.action === 'autoStartAppsSave').length };
+        } finally { sendToCS = real; _astApps = keep; _astLoaded = loaded; renderKnownVrApps([]); } })()`);
+    check('Dec: Start with VR switches are Autostarts entries, and nothing saves before the list loads',
+        auto.early === 0 && auto.on.scope === 'vr' && auto.on.runPolicy === 'skipIfRunning' && auto.desktop === 'desktop' && auto.saves === 2, JSON.stringify(auto));
+});
+
 section('plugins off', async main => {
     // B3: with a plugin off, nothing of it is left anywhere in Settings: not its options (even when they were open),
     // its slots, its own section or its module rows. Every Settings section is visited for every plugin.

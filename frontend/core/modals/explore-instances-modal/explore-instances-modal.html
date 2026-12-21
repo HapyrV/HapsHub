@@ -1,0 +1,15 @@
+        <div class="modal-box" style="width:1100px;max-width:94%;">
+            <div class="fd-modal-bar">
+                <div class="fd-modal-bar-crumbs"><span class="fd-modal-bar-title" data-i18n="nav.explore_instances">Explore Instances</span></div>
+                <div class="fd-modal-bar-actions">
+                    <button class="btn-notif fd-action-btn" title="Refresh" data-i18n-title="common.refresh" onclick="exiRefresh()"><span class="msi" style="font-size:20px;">refresh</span></button>
+                    <button class="btn-notif fd-action-btn" title="Close" data-i18n-title="common.close" onclick="closeExploreInstancesModal()"><span class="msi" style="font-size:20px;">close</span></button>
+                </div>
+            </div>
+            <div class="modal-card">
+                <div id="exiTabs" class="fd-tabs" style="margin-bottom:10px;flex-wrap:wrap;"></div>
+                <div id="exiSubtitle" class="set-desc"></div>
+                <div id="exiGrid" class="search-grid" style="max-height:65vh;overflow-y:auto;"></div>
+                <div id="exiMore" style="display:none;justify-content:center;margin-top:12px;"><button class="vrcn-button" onclick="exiLoadMore()"><span data-i18n="explore_instances.more">Load more</span></button></div>
+            </div>
+        </div>

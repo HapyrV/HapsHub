@@ -199,6 +199,7 @@ public partial class AppShell
         MigrationHelper.MigrateBuiltInDashboardTheme(_settings); // removes AppData copy; now hardcoded in index.html
         MigrationHelper.MigrateAutoStartShortcuts(_settings);
         MigrationHelper.MigrateAutoStartApps(_settings);
+        TimelineService.SetHiddenFriends(_settings.TimelineHiddenFriends.Keys);
         if (_settings.MemoryTrimEnabled) _memTrim.SetEnabled(true);
         MigrateAudioDeviceSelections();
         WindowsFixes.Log = s => SendToJS("log", new { msg = s, color = "sec" });

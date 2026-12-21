@@ -131,6 +131,40 @@ function networkCancel() {
     if (_netGraph) _netGraph.cancelLoading();
 }
 
+// From VRCX: VRChat hides everyone's mutual friends from you while you hide yours, so offer to share them.
+let _netSharingAsked = false;
+let _netSharingPending = false;
+
+function netAskMutualSharing() {
+    if (_netSharingAsked || !(typeof currentVrcUser !== 'undefined' && currentVrcUser?.hasSharedConnectionsOptOut)) return;
+    _netSharingAsked = true;
+    const o = document.createElement('div');
+    o.className = 'modal-overlay';
+    o.id = 'netSharingModal';
+    o.style.display = 'flex';
+    o.onclick = e => { if (e.target === o) o.remove(); };
+    o.innerHTML = `<div class="modal-box">
+        ${renderModalBar(t('network.sharing.title', 'Mutual friends are off'), [modalCloseAction("document.getElementById('netSharingModal').remove()")])}
+        <div class="modal-msg" style="margin-top:20px;">${esc(t('network.sharing.body', "Your VRChat setting Shared Connections is off, so VRChat won't tell you who your friends have in common. Turning it on also lets others see your mutual friends."))}</div>
+        <div class="modal-btns">
+            <button class="vrcn-button-round" onclick="document.getElementById('netSharingModal').remove()">${esc(t('common.cancel', 'Cancel'))}</button>
+            <button class="vrcn-button-round vrcn-btn-primary" onclick="netEnableMutualSharing()">${esc(t('network.sharing.enable', 'Turn on'))}</button>
+        </div></div>`;
+    document.body.appendChild(o);
+}
+
+function netEnableMutualSharing() {
+    document.getElementById('netSharingModal')?.remove();
+    _netSharingPending = true;
+    sendToCS({ action: 'vrcSetPrivacySettings', fields: { hasSharedConnectionsOptOut: false } });
+}
+
+function netOnPrivacyResult(payload) {
+    if (!_netSharingPending) return;
+    _netSharingPending = false;
+    if (payload.ok) networkReFetch();
+}
+
 function networkRefresh() {
     if (_netGraph) _netGraph.destroy();
     _netGraph = null;
@@ -266,6 +300,7 @@ class MutualGraph {
         }
 
         this._updateProgress();
+        netAskMutualSharing();
         this._startFetching();
     }
 

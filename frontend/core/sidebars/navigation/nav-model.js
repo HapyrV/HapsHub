@@ -40,6 +40,7 @@ const NAV_ITEMS_DEF = {
     'avatar-scaling':   { icon: 'height',          tab: 24, i18n: 'nav.avatar_scaling',     label: 'Avatar Scaling' },
     'action-flow':      { icon: 'auto_awesome',    tab: 25, i18n: 'nav.action_flow',        label: 'Action Flow'      },
     'status-schedule':  { icon: 'event_available', tab: 27, i18n: 'nav.status_schedule',    label: 'Status Schedule',  defaultFolder: 'folder-tools' },
+    'explore-instances': { icon: 'travel_explore', open: 'openExploreInstancesModal', i18n: 'nav.explore_instances', label: 'Explore Instances', defaultFolder: 'folder-tools' },
     'autostarts':       { icon: 'apps',            open: 'openAutostartsModal', i18n: 'nav.autostarts', label: 'Autostarts', defaultFolder: 'folder-tools' },
 };
 
@@ -113,7 +114,7 @@ const NAV_DEFAULT_LAYOUT = [
             'chatbox','media-relay','frame-shot','osc-tool',
             'activity-log','meet-network','friend-schedule','world-map','hapsplorer','history','youtube-tunnel','oyasumi','ovr-advanced','spacecal','vrct','ovrtoolkit','voice-fight',
             'discord-presence','vr-overlay','permini','kikitan-xd','event-snipe','avatar-scaling','action-flow',
-            'status-schedule','autostarts',
+            'status-schedule','explore-instances','autostarts',
         ],
     },
     { type: 'item', key: 'settings' },

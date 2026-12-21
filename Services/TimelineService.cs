@@ -1008,6 +1008,12 @@ public partial class TimelineService : IDisposable
         }
     }
 
+    // Ids left out of the friends timeline, as a JSON list for json_each. "[]" hides nobody.
+    private static volatile string _hiddenFriends = "[]";
+    private const string NotHidden = "friend_id NOT IN (SELECT value FROM json_each($hide))";
+
+    public static void SetHiddenFriends(IEnumerable<string> ids) => _hiddenFriends = Newtonsoft.Json.JsonConvert.SerializeObject(ids);
+
     public long GetFriendEventCount(string typeFilter = "")
     {
         var hasTypeCount = !string.IsNullOrEmpty(typeFilter) && typeFilter != "all";
@@ -1016,8 +1022,9 @@ public partial class TimelineService : IDisposable
             try
             {
                 using var cmd = _db.CreateCommand();
-                var typeClause = hasTypeCount ? "WHERE type = $type" : "";
-                cmd.CommandText = $"SELECT COUNT(*) FROM friend_events {typeClause}";
+                var typeClause = hasTypeCount ? "AND type = $type" : "";
+                cmd.CommandText = $"SELECT COUNT(*) FROM friend_events WHERE {NotHidden} {typeClause}";
+                cmd.Parameters.AddWithValue("$hide", _hiddenFriends);
                 if (hasTypeCount) cmd.Parameters.AddWithValue("$type", typeFilter);
                 var count = Convert.ToInt64(cmd.ExecuteScalar() ?? 0L);
                 return (_optimizeMode && count > _maxN) ? (long)_maxN : count;
@@ -1088,7 +1095,7 @@ public partial class TimelineService : IDisposable
             cmd.CommandText = $@"
                 SELECT COUNT(*)
                 FROM friend_events
-                WHERE 1=1
+                WHERE {NotHidden}
                   {dateClause}
                   {typeClause}
                   AND (
@@ -1098,6 +1105,7 @@ public partial class TimelineService : IDisposable
                     OR old_value  LIKE $q ESCAPE '\'
                     OR new_value  LIKE $q ESCAPE '\'
                   )";
+            cmd.Parameters.AddWithValue("$hide", _hiddenFriends);
             cmd.Parameters.AddWithValue("$q", like);
             if (!string.IsNullOrEmpty(typeFilter)) cmd.Parameters.AddWithValue("$type", typeFilter);
             if (!string.IsNullOrEmpty(utcStart))
@@ -1976,12 +1984,13 @@ public partial class TimelineService : IDisposable
             cmd.CommandText = hasType
                 ? $@"SELECT id,type,timestamp,friend_id,friend_name,friend_image,
                        world_id,world_name,world_thumb,location,old_value,new_value,left_at,tracked
-                       FROM friend_events WHERE type=$type
+                       FROM friend_events WHERE type=$type AND {NotHidden}
                        {orderBy} LIMIT $limit OFFSET $offset"
                 : $@"SELECT id,type,timestamp,friend_id,friend_name,friend_image,
                        world_id,world_name,world_thumb,location,old_value,new_value,left_at,tracked
-                       FROM friend_events
+                       FROM friend_events WHERE {NotHidden}
                        {orderBy} LIMIT $limit OFFSET $offset";
+            cmd.Parameters.AddWithValue("$hide", _hiddenFriends);
             cmd.Parameters.AddWithValue("$limit",  limit + 1);
             cmd.Parameters.AddWithValue("$offset", offset);
             if (hasType) cmd.Parameters.AddWithValue("$type", type);
@@ -2105,14 +2114,15 @@ public partial class TimelineService : IDisposable
             using var cmd = _db.CreateCommand();
             var hasType = !string.IsNullOrEmpty(type) && type != "all";
             cmd.CommandText = hasType
-                ? @"SELECT id,type,timestamp,friend_id,friend_name,friend_image,
+                ? $@"SELECT id,type,timestamp,friend_id,friend_name,friend_image,
                        world_id,world_name,world_thumb,location,old_value,new_value,left_at,tracked
-                       FROM friend_events WHERE type=$type AND timestamp >= $s AND timestamp < $e
+                       FROM friend_events WHERE type=$type AND timestamp >= $s AND timestamp < $e AND {NotHidden}
                        ORDER BY timestamp DESC"
-                : @"SELECT id,type,timestamp,friend_id,friend_name,friend_image,
+                : $@"SELECT id,type,timestamp,friend_id,friend_name,friend_image,
                        world_id,world_name,world_thumb,location,old_value,new_value,left_at,tracked
-                       FROM friend_events WHERE timestamp >= $s AND timestamp < $e
+                       FROM friend_events WHERE timestamp >= $s AND timestamp < $e AND {NotHidden}
                        ORDER BY timestamp DESC";
+            cmd.Parameters.AddWithValue("$hide", _hiddenFriends);
             cmd.Parameters.AddWithValue("$s", utcStart);
             cmd.Parameters.AddWithValue("$e", utcEnd);
             if (hasType) cmd.Parameters.AddWithValue("$type", type);
@@ -2163,7 +2173,7 @@ public partial class TimelineService : IDisposable
                 SELECT id,type,timestamp,friend_id,friend_name,friend_image,
                        world_id,world_name,world_thumb,location,old_value,new_value,left_at,tracked
                 FROM friend_events
-                WHERE 1=1
+                WHERE {NotHidden}
                   {dateClause}
                   {typeClause}
                   AND (
@@ -2175,6 +2185,7 @@ public partial class TimelineService : IDisposable
                   )
                 ORDER BY timestamp DESC
                 LIMIT $limit OFFSET $offset";
+            cmd.Parameters.AddWithValue("$hide", _hiddenFriends);
             cmd.Parameters.AddWithValue("$q",      like);
             cmd.Parameters.AddWithValue("$limit",  limit + 1);
             cmd.Parameters.AddWithValue("$offset", offset);

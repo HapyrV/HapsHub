@@ -1410,8 +1410,46 @@ function renderFriendTimeline(payload) {
     if (typeof renderDashFriendsRecentTimeline === 'function') renderDashFriendsRecentTimeline();
 }
 
+/* --- From VRCX: leave people out of the friends timeline. Their events are still recorded. --- */
+
+let _ftlHidden = {}; // user id -> name
+
+function ftlIsHidden(userId) { return !!userId && Object.prototype.hasOwnProperty.call(_ftlHidden, userId); }
+
+function ftlSetHidden(userId, name, hide) {
+    if (userId) sendToCS({ action: 'hubTimelineHidden', userId, name: name || userId, hide: !!hide });
+}
+
+function onTimelineHidden(payload) {
+    _ftlHidden = payload.people || {};
+    const count = Object.keys(_ftlHidden).length;
+    const btn = document.getElementById('ftHiddenBtn');
+    if (btn) {
+        btn.style.display = count ? '' : 'none';
+        document.getElementById('ftHiddenCount').textContent = String(count);
+    }
+    const modal = document.getElementById('ftlHiddenModal');
+    if (modal) { if (count) ftlShowHidden(); else modal.remove(); }
+    if (payload.changed) refreshFriendTimeline();
+}
+
+function ftlShowHidden() {
+    document.getElementById('ftlHiddenModal')?.remove();
+    const o = document.createElement('div');
+    o.className = 'modal-overlay';
+    o.id = 'ftlHiddenModal';
+    o.style.display = 'flex';
+    o.onclick = e => { if (e.target === o) o.remove(); };
+    const rows = Object.entries(_ftlHidden).sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => `<div class="sf-toggle-row">
+        <span>${esc(name)}</span><button class="vrcn-button" onclick="ftlSetHidden('${esc(jsq(id))}','',false)">${esc(t('timeline.hidden.show', 'Show again'))}</button></div>`).join('');
+    o.innerHTML = `<div class="modal-box">
+        ${renderModalBar(t('timeline.hidden.title', 'Hidden from the friends timeline'), [modalCloseAction("document.getElementById('ftlHiddenModal').remove()")])}
+        <div class="modal-card"><div class="set-desc">${esc(t('timeline.hidden.desc', 'Their events are still recorded, so they come back when you show them again.'))}</div>${rows}</div></div>`;
+    document.body.appendChild(o);
+}
+
 function handleFriendTimelineEvent(ev) {
-    if (!ev || !ev.id) return;
+    if (!ev || !ev.id || ftlIsHidden(ev.friendId)) return;
     // If a type filter is active, only inject events that match it to avoid polluting the view
     if (typeof ftFilter !== 'undefined' && ftFilter !== 'all' && ev.type !== ftFilter) return;
     const idx = friendTimelineEvents.findIndex(e => e.id === ev.id);

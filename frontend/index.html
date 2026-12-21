@@ -248,6 +248,7 @@
                                     <div class="tb-dd-item" onclick="showTab(21)"><span class="msi">lock</span><span data-i18n="nav.permini">Permini</span></div>
                                     <div class="tb-dd-item" onclick="showTab(27)"><span class="msi">event_available</span><span data-i18n="nav.status_schedule">Status Schedule</span></div>
                                     <div class="tb-dd-item" onclick="showTab(23)"><span class="msi">gps_fixed</span><span data-i18n="nav.event_snipe">Event Snipe</span></div>
+                                    <div class="tb-dd-item" data-keep-modal onclick="openExploreInstancesModal()"><span class="msi">travel_explore</span><span data-i18n="nav.explore_instances">Explore Instances</span></div>
                                     <div class="tb-dd-item" data-keep-modal onclick="openAutostartsModal()"><span class="msi">apps</span><span data-i18n="nav.autostarts">Autostarts</span></div>
                                 </div>
                             </div>
@@ -701,6 +702,7 @@
     <div class="modal-overlay" id="modalPurchaseHistory" style="display:none;" onclick="if(event.target===this)closePurchaseHistoryModal()"></div>
     <div class="modal-overlay" id="modalRewardCode" style="display:none;" onclick="if(event.target===this)closeRewardCodeModal()"></div>
     <div class="modal-overlay" id="modalFreeStore" style="display:none;" onclick="if(event.target===this)closeFreeStoreModal()"></div>
+    <div class="modal-overlay" id="modalExploreInstances" style="display:none;" onclick="if(event.target===this)closeExploreInstancesModal()"></div>
     <div class="modal-overlay" id="modalAutostarts" style="display:none;" onclick="if(event.target===this)closeAutostartsModal()"></div>
     <div class="modal-overlay" id="modalReportUser" style="display:none;z-index:10010;" onclick="if(event.target===this)closeReportUserModal()"></div>
 
@@ -833,6 +835,7 @@
             modalPurchaseHistory:  'core/modals/vrc-tools-modal/purchase-history-modal.html',
             modalRewardCode:       'core/modals/vrc-tools-modal/reward-code-modal.html',
             modalFreeStore:        'core/modals/vrc-tools-modal/free-store-modal.html',
+            modalExploreInstances: 'core/modals/explore-instances-modal/explore-instances-modal.html',
             modalAutostarts:       'core/modals/autostarts-modal/autostarts-modal.html',
             modalReportUser:       'core/modals/vrc-tools-modal/report-user-modal.html',
             dashLayoutModal:    'modules/dashboard/dash-layout.html',
@@ -964,6 +967,7 @@
             'core/Keybinds/Keybind.js',
             'core/Taskbar/taskbar.js',
             'core/modals/vrc-tools-modal/vrc-tools-modal.js',
+            'core/modals/explore-instances-modal/explore-instances-modal.js',
             'core/modals/autostarts-modal/autostarts-modal.js',
             'core/modals/export-modal/export-modal.js',
             'core/modals/import-modal/import-modal.js',

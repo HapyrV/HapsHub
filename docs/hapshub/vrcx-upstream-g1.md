@@ -51,3 +51,28 @@ Not needed: `2a6bf92` (HapsHub translates the bio text as shown, so VRCX's bug d
 
 Still waiting for a signed-in check: `232ec8e`, `a68c053` (like/dislike), `18f1b55`, `2e7cb09` (instance info),
 `f877f0d`, `555f9cb`, `2929696`, `a805e9c`, `27e9acf` (create-instance).
+
+## Reviewed 2026-12-21 (VRCX `e819c4e4..d3a4de58`)
+
+Ported, but **not yet checked against VRChat's API with a signed-in session** (tested with played-in answers only):
+
+- `356fe97`, `d3a4de5`, `232ec8e` (with `a68c053`), `c3c56e1`, `340e217`, `b948a39`, `8bccac4`, `0ab4729`/`b695918`:
+  Explore Instances, world like/dislike, AI tags and disclosure, age verification switch, people hidden from the friends
+  timeline, recent searches, repeating queue alarm, and the mutual sharing prompt.
+
+Not ported:
+
+| Commit | Why |
+| --- | --- |
+| `216db46` groups sort/search | HapsHub's list view already sorts (visibility too) and searches. |
+| `8be7d6c` bio notifications | HapsHub marks bio events deprecated because of a VRChat API change. |
+| `138b8a8` store buying | Spends credits; the VRCNext store tab is view-only. |
+| `3d23b88` custom alarm sound and filters | Only the repeat was added. |
+| `0fd1bd0` relaunch arguments | Crash rejoin keeps VR/desktop mode, but does not read the old command line. |
+| `9e5ce13` | VRCX store fix; HapsHub's search reads the live friends list. |
+
+Still to compare with HapsHub: `cccebf4`, `8ed5915`/`8895f06` (group nameplate upload), `181719c`/`86dccbd`/`d4a842b`
+(group moderation), `3db5941` (screenshot metadata), `6260153` (avatar tags dialog), `71e5dce` (inventory),
+`c81158d` (dialog instances), and the older `18f1b55`, `2e7cb09`, `f877f0d`, `555f9cb`, `2929696`, `a805e9c`, `27e9acf`.
+
+The rest looked VRCX-internal from titles and size (types, Cef, tests, layout); those diffs were not read in full.

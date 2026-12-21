@@ -2275,10 +2275,11 @@ public partial class AppShell
                     var wuTags = msg["tags"]?.ToObject<List<string>>()    ?? new();
                     var wuCapacity = msg["capacity"]?.Value<int?>();
                     var wuRecommended = msg["recommendedCapacity"]?.Value<int?>();
+                    var wuAiDisclosure = msg["aiDisclosure"]?.Type == JTokenType.String ? msg["aiDisclosure"]!.ToString() : null;
                     if (!string.IsNullOrEmpty(wuId))
                         _ = Task.Run(async () =>
                         {
-                            var (ok, error) = await _core.World.UpdateWorldAsync(wuId, wuName, wuDesc, wuTags, wuCapacity, wuRecommended);
+                            var (ok, error) = await _core.World.UpdateWorldAsync(wuId, wuName, wuDesc, wuTags, wuCapacity, wuRecommended, wuAiDisclosure);
                             if (ok)
                             {
                                 UpdateSavedWorldDetail(wuId, name: wuName, description: wuDesc, tags: wuTags, capacity: wuCapacity, recommendedCapacity: wuRecommended);
@@ -2294,6 +2295,7 @@ public partial class AppShell
                                 tags        = ok ? wuTags : (List<string>?)null,
                                 capacity    = ok ? wuCapacity : null,
                                 recommendedCapacity = ok ? wuRecommended : null,
+                                aiDisclosure = ok ? wuAiDisclosure : null,
                             }));
                         });
                     break;
@@ -3688,10 +3690,17 @@ public partial class AppShell
                 case "vrcSetPrivacySettings":
                 {
                     var psFields = msg["fields"]?.ToObject<Dictionary<string, bool>>() ?? new();
+                    var psAge = msg["showAgeVerification"]?.Value<bool?>();
                     _ = Task.Run(async () =>
                     {
-                        var psOk = await _core.Users.UpdatePrivacyFlagsAsync(psFields);
-                        Invoke(() => SendToJS("vrcPrivacySettingResult", new { ok = psOk, fields = psFields }));
+                        var psOk = psFields.Count == 0 || await _core.Users.UpdatePrivacyFlagsAsync(psFields);
+                        var psShown = psFields.ToDictionary(kv => kv.Key, kv => (object)kv.Value);
+                        if (psOk && psAge.HasValue)
+                        {
+                            psOk = await _core.Users.UpdateAgeVerificationVisibleAsync(psAge.Value);
+                            if (psOk) psShown["ageVerificationStatus"] = psAge.Value ? "18+" : "hidden";
+                        }
+                        Invoke(() => SendToJS("vrcPrivacySettingResult", new { ok = psOk, fields = psShown }));
                     });
                     break;
                 }
@@ -3791,6 +3800,62 @@ public partial class AppShell
                 case "vrcSetFreeStoreDontShow":
                     FreeStoreController.SetDontShow(_core, msg["dontShow"]?.Value<bool>() ?? false);
                     break;
+
+                // From VRCX: like or dislike a world, and the instances VRChat's own Explore page shows.
+                case "vrcGetWorldRating":
+                case "vrcSetWorldRating":
+                {
+                    var wrId = msg["worldId"]?.ToString() ?? "";
+                    var wrSet = action == "vrcSetWorldRating";
+                    var wrValue = msg["value"]?.ToString() ?? "";
+                    _ = Task.Run(async () =>
+                    {
+                        var (wrOk, wrNow) = wrSet ? await _core.World.SetWorldRatingAsync(wrId, wrValue) : await _core.World.GetWorldRatingAsync(wrId);
+                        Invoke(() => SendToJS("vrcWorldRating", new { worldId = wrId, ok = wrOk, value = wrNow, set = wrSet }));
+                    });
+                    break;
+                }
+
+                case "vrcGetExploreShelves":
+                    _ = Task.Run(async () =>
+                    {
+                        var exShelves = await _core.World.GetExploreShelvesAsync();
+                        Invoke(() => SendToJS("vrcExploreShelves", new { ok = exShelves != null, shelves = exShelves ?? new JArray() }));
+                    });
+                    break;
+
+                case "vrcGetExploreShelfContent":
+                {
+                    var ecId = msg["shelfId"]?.ToString() ?? "";
+                    var ecCursor = msg["cursor"]?.ToString() ?? "";
+                    var ecCount = msg["count"]?.Value<int?>() ?? 20;
+                    _ = Task.Run(async () =>
+                    {
+                        var ecPage = await _core.World.GetExploreShelfContentAsync(ecId, ecCount, ecCursor);
+                        Invoke(() => SendToJS("vrcExploreShelfContent", new
+                        {
+                            shelfId = ecId, ok = ecPage != null, append = ecCursor.Length > 0,
+                            items = ecPage?["results"] as JArray ?? new JArray(),
+                            nextCursor = ecPage?["nextCursor"]?.ToString() ?? "",
+                        }));
+                    });
+                    break;
+                }
+
+                // From VRCX: people left out of the friends timeline. Their events are still recorded.
+                case "hubTimelineHidden":
+                {
+                    var thId = msg["userId"]?.ToString() ?? "";
+                    if (thId.StartsWith("usr_"))
+                    {
+                        if (msg["hide"]?.Value<bool>() ?? false) _core.Settings.TimelineHiddenFriends[thId] = msg["name"]?.ToString() ?? thId;
+                        else _core.Settings.TimelineHiddenFriends.Remove(thId);
+                        _core.Settings.Save();
+                        TimelineService.SetHiddenFriends(_core.Settings.TimelineHiddenFriends.Keys);
+                    }
+                    SendToJS("hubTimelineHidden", new { people = _core.Settings.TimelineHiddenFriends, changed = thId.Length > 0 });
+                    break;
+                }
 
                 case "vrcGetStore":
                 {

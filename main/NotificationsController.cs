@@ -60,7 +60,7 @@ public class NotificationsController
         {
             if (!_core.VrcApi.IsLoggedIn) return;
             var alarm = HapsHub.Core.HubModules.VrcxExtras.QueueAlarm;
-            _core.SendToJS("hubQueueReady", new { location, alarm });
+            _core.SendToJS("hubQueueReady", new { location, alarm, repeat = alarm && HapsHub.Core.HubModules.VrcxExtras.QueueAlarmRepeat });
             if (alarm) WindowController.FlashTaskbar(_core.Window?.WindowHandle ?? 0);
         };
     }

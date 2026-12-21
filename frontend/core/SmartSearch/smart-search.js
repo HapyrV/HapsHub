@@ -86,6 +86,7 @@ const SmartSearch = (() => {
         openRewardCodeModal:       'modalRewardCode',
         openFreeStoreModal:        'modalFreeStore',
         openAutostartsModal:       'modalAutostarts',
+        openExploreInstancesModal: 'modalExploreInstances',
     };
     const TOOL_CONTROL_SEL = 'input[type="checkbox"], input[type="range"], select, input[type="text"], input[type="number"], input[type="password"], textarea';
     const TOOL_STOP_SEL = '.vrcn-panel-card, .modal-card, .modal-box, .tab';
@@ -974,7 +975,7 @@ const SmartSearch = (() => {
             row.appendChild(_renderSettingsToggle(item, name));
         }
 
-        row._ssActivate = () => { section.onOpen(item); _close(); };
+        row._ssActivate = () => { _rememberOpened(section, item); section.onOpen(item); _close(); };
 
         row.addEventListener('mousedown', (e) => {
             e.preventDefault();
@@ -982,6 +983,56 @@ const SmartSearch = (() => {
         });
 
         return row;
+    }
+
+    // From VRCX: the last 10 people, worlds, groups and avatars opened from here, shown while the field is empty.
+    const RECENT_KEY = 'hapshub.searchRecent';
+    const RECENT_LIMIT = 10;
+    const RECENT_SECTIONS = ['friends', 'favWorlds', 'myWorlds', 'myGroups', 'myAvatars', 'favAvatars'];
+
+    function _recent() {
+        try {
+            const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+            return Array.isArray(list) ? list.filter(r => r && r.id && RECENT_SECTIONS.includes(r.s)) : [];
+        } catch { return []; }
+    }
+
+    function _saveRecent(list) {
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_LIMIT))); } catch {}
+    }
+
+    function _rememberOpened(section, item) {
+        if (!RECENT_SECTIONS.includes(section.key) || !item.id) return;
+        _saveRecent([{ s: section.key, id: item.id, name: section.getName(item) }, ..._recent().filter(r => r.id !== item.id)]);
+    }
+
+    function _recentButton(cls, html, title, action) {
+        const btn = document.createElement('button');
+        btn.className = cls;
+        btn.innerHTML = html;
+        if (title) btn.title = title;
+        btn.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); action(); _showHint(); });
+        return btn;
+    }
+
+    function _renderRecent() {
+        const list = _recent();
+        if (!list.length) return;
+        const tr = (key, fallback) => (typeof t === 'function') ? t(key, fallback) : fallback;
+        const hdr = document.createElement('div');
+        hdr.className = 'ss-section-hdr ss-recent-hdr';
+        hdr.textContent = tr('search.recent', 'Recent');
+        hdr.appendChild(_recentButton('ss-recent-clear', esc(tr('search.recent_clear', 'Clear')), '', () => _saveRecent([])));
+        _dropdown.appendChild(hdr);
+        for (const r of list) {
+            const section = SECTIONS.find(s => s.key === r.s);
+            // The live entry has the current name and picture; one that isn't loaded still opens by its id.
+            const live = (section.getData() || []).find(x => x.id === r.id);
+            const row = _renderItem(section, live || { id: r.id, name: r.name, displayName: r.name });
+            row.appendChild(_recentButton('ss-recent-remove', '<span class="msi">close</span>', tr('common.remove', 'Remove'),
+                () => _saveRecent(_recent().filter(x => x.id !== r.id))));
+            _dropdown.appendChild(row);
+        }
     }
 
     function _renderAiSuggestion(query) {
@@ -1067,6 +1118,8 @@ const SmartSearch = (() => {
         hint.appendChild(document.createTextNode((typeof t === 'function') ? t('search.hint', 'Search friends, worlds, groups, avatars, tools, settings and the wiki…') : 'Search friends, worlds, groups, avatars, tools, settings and the wiki…'));
         _dropdown.innerHTML = '';
         _dropdown.appendChild(hint);
+        _focusedIdx = -1;
+        _renderRecent();
         _showDropdown();
     }
 
@@ -1148,6 +1201,7 @@ const SmartSearch = (() => {
         _modal.classList.add('ss-modal-open');
         if (!myGroupsLoaded && typeof loadMyGroups === 'function') loadMyGroups();
         if (document.activeElement !== _input) _input.value = '';
+        if (!_input.value.trim() && _recent().length) _showHint();
         setTimeout(() => _input.focus(), 0);
     }
 

@@ -211,7 +211,7 @@ function renderWorldSearchDetail(w) {
     let tagsHtml = '';
     if (authorTags.length || systemTags.length) {
         const allTags = [...authorTags, ...systemTags].slice(0, 12);
-        tagsHtml = `<div class="fd-lang-tags">${allTags.map(t => `<span class="vrcn-badge">${esc(t)}</span>`).join('')}</div>`;
+        tagsHtml = `<div class="fd-lang-tags">${allTags.map(tag => `<span class="vrcn-badge">${esc(wdTagLabel(tag))}</span>`).join('')}</div>`;
     }
 
     // Build friend-by-location map for this world (for friend badges + inferred instances)
@@ -332,6 +332,7 @@ function renderWorldSearchDetail(w) {
                     <input id="wdTagInput" class="vrcn-edit-field" placeholder="${esc(t('worlds.detail.add_tag_placeholder', 'Add tag...'))}" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();wdAddTag();}">
                     <button class="myp-add-lang-btn" onclick="wdAddTag()"><span class="msi" style="font-size:15px;">add</span></button>
                 </div>
+                ${wdAiEditHtml(w)}
                 <div class="myp-edit-actions">
                     <button class="vrcn-button" onclick="cancelWdField('tags')">${t('common.cancel', 'Cancel')}</button>
                     <button class="vrcn-button vrcn-btn-primary" onclick="saveWdField('tags','${jsq(wid)}')">${t('common.save', 'Save')}</button>
@@ -360,6 +361,7 @@ function renderWorldSearchDetail(w) {
             <button class="vrcn-button-round" onclick="openCreateInstanceModal()" title="${esc(t('worlds.instances.create_title', 'Create Instance'))}"><span class="msi" style="font-size:16px;">add_circle_outline</span></button>
             <button class="vrcn-button-round${isFavWorld ? ' active' : ''}" id="wdFavBtn" onclick="toggleWorldFavPicker('${wid}')" title="${isFavWorld ? esc(t('worlds.favorites.unfavorite', 'Unfavorite')) : esc(t('worlds.favorites.favorite', 'Favorite'))}"><span class="msi" style="font-size:16px;">${isFavWorld ? 'favorite' : 'favorite_border'}</span></button>
             <button class="vrcn-button-round${(wid && wid === (currentVrcUser?.homeLocation || currentVrcUser?.rawJson?.homeLocation)) ? ' active' : ''}" id="wdHomeBtn" onclick="wdSetHomeWorld('${jsq(wid)}', this)" title="${esc(t('context_menu.world.set_home', 'Set as Home'))}"><span class="msi" style="font-size:16px;">home</span></button>
+            ${wdRatingButtonsHtml(wid)}
         </div>`;
     const wdDescTransBtn = (desc && window._kxdProfileTranslationEnabled !== false) ? `<button class="fd-bio-translate myp-edit-btn" onclick="fdTranslateBio(this)" title="${esc(t('profiles.bio.translate', 'Translate'))}"><span class="msi" style="font-size:14px;">translate</span></button>` : '';
     const wdDescCardCompact = `<div class="fd-info-card">
@@ -430,6 +432,7 @@ function renderWorldSearchDetail(w) {
     if (wdInstSortSel && typeof initVnSelect === 'function') initVnSelect(wdInstSortSel);
     if (hasWorldPhotos) { _wdPreloadPhotos(wid); _wdLoadPhotos(wid); }
     if (wid) { _wdInstanceHistory = []; sendToCS({ action: 'getTimelineForWorld', worldId: wid }); }
+    if (wid && !_wdRatings.has(wid) && currentVrcUser) sendToCS({ action: 'vrcGetWorldRating', worldId: wid });
     if (wid) sendToCS({ action: 'vrcGetWorldManageInfo', worldId: wid, own: !!isOwnWorld });
     if (_wdCurrentTab !== 'info') {
         if ((_wdCurrentTab === 'photos' && !hasWorldPhotos) || (_wdCurrentTab === 'store' && !wdStoreId)) {
@@ -1545,6 +1548,70 @@ function wdFieldLabel(field) {
     return '';
 }
 
+/* --- From VRCX: AI tags and disclosure on your own worlds --- */
+
+const WD_AI_TAGS = [
+    ['ai_assets', 'worlds.ai.assets', 'AI Assets'],
+    ['ai_code', 'worlds.ai.code', 'AI Code'],
+    ['ai_other', 'worlds.ai.other', 'AI Other'],
+    ['ai_none', 'worlds.ai.none', 'No AI'],
+];
+
+function wdTagLabel(tag) {
+    const ai = WD_AI_TAGS.find(a => a[0] === tag);
+    return ai ? t(ai[1], ai[2]) : tag;
+}
+
+function _wdAiDisclosure(w) {
+    return String(w?.aiDisclosure ?? _wdRawJsonCache[w?.id]?.aiDisclosure ?? '');
+}
+
+function wdAiEditHtml(w) {
+    const boxes = WD_AI_TAGS.map(([tag, key, fallback]) => `<label style="display:inline-flex;align-items:center;gap:6px;font-size:calc(12px + var(--fs-off, 0px));color:var(--tx1);">
+        <input type="checkbox" id="wdAi_${tag}" ${(w.tags || []).includes(tag) ? 'checked' : ''} onchange="wdAiTagChanged('${tag}', this.checked)">${esc(t(key, fallback))}</label>`).join('');
+    return `<div class="sf-section-label" style="margin-top:0;">${esc(t('worlds.ai.title', 'AI Tags'))}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:8px;">${boxes}</div>
+        <textarea id="wdAiDisclosure" class="myp-textarea" rows="2" maxlength="1000" style="margin-bottom:8px;" placeholder="${esc(t('worlds.ai.disclosure', 'What you used AI for (AI disclosure)'))}">${esc(_wdAiDisclosure(w))}</textarea>`;
+}
+
+// "No AI" and the other three rule each other out.
+function wdAiTagChanged(tag, on) {
+    if (!on) return;
+    WD_AI_TAGS.forEach(([other]) => {
+        const box = document.getElementById('wdAi_' + other);
+        if (box && other !== tag && (tag === 'ai_none' || other === 'ai_none')) box.checked = false;
+    });
+}
+
+/* --- From VRCX: like or dislike a world on VRChat --- */
+
+const _wdRatings = new Map(); // world id -> 'like', 'dislike' or ''
+
+// Drawn here because the app's icon font has no thumb icons (tools/hapshub/icon-check.mjs).
+const WD_THUMB = 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z';
+
+function wdRatingButtonsHtml(wid) {
+    if (!wid) return '';
+    const now = _wdRatings.get(wid) || '';
+    const btn = (value, label) => `<button class="vrcn-button-round${now === value ? ' active' : ''}" data-wd-rating="${value}" onclick="wdRateWorld('${jsq(wid)}','${value}')" title="${esc(label)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${value === 'dislike' ? ' style="transform:rotate(180deg)"' : ''}><path d="${WD_THUMB}"/></svg></button>`;
+    return btn('like', t('worlds.rating.like', 'Like on VRChat')) + btn('dislike', t('worlds.rating.dislike', 'Dislike on VRChat'));
+}
+
+function wdRateWorld(wid, value) {
+    document.querySelectorAll('[data-wd-rating]').forEach(b => { b.disabled = true; });
+    sendToCS({ action: 'vrcSetWorldRating', worldId: wid, value: _wdRatings.get(wid) === value ? '' : value });
+}
+
+function onWorldRating(data) {
+    if (data.ok) _wdRatings.set(data.worldId, data.value || '');
+    else if (data.set) showToast(false, t('worlds.rating.failed', 'Could not rate this world'));
+    if (_wdCurrentWorldId !== data.worldId) return;
+    document.querySelectorAll('[data-wd-rating]').forEach(b => {
+        b.disabled = false;
+        b.classList.toggle('active', b.dataset.wdRating === (_wdRatings.get(data.worldId) || ''));
+    });
+}
+
 function wdAuthorTags(w) {
     return (w?.tags || []).filter(x => x.startsWith('author_tag_')).map(x => x.replace('author_tag_', ''));
 }
@@ -1629,9 +1696,10 @@ function saveWdField(field, worldId, publishConfirmed) {
         ? (document.getElementById('wdDescInput')?.value ?? '')
         : (w.description || '');
 
-    const preserved = (w.tags || []).filter(x => !x.startsWith('author_tag_'));
+    const preserved = (w.tags || []).filter(x => !x.startsWith('author_tag_') && !WD_AI_TAGS.some(a => a[0] === x));
+    const aiTags = WD_AI_TAGS.map(a => a[0]).filter(tag => document.getElementById('wdAi_' + tag)?.checked);
     const tags = field === 'tags'
-        ? [..._wdEditTags.map(x => 'author_tag_' + x), ...preserved]
+        ? [..._wdEditTags.map(x => 'author_tag_' + x), ...aiTags, ...preserved]
         : (w.tags || []);
 
     const capacityFields = {};
@@ -1647,7 +1715,9 @@ function saveWdField(field, worldId, publishConfirmed) {
 
     if (needsUpdate) {
         _wdPendingPublish = publishRequest;
-        sendToCS({ action: 'vrcUpdateWorld', worldId, name, description, tags, ...capacityFields });
+        const disclosure = field === 'tags' ? (document.getElementById('wdAiDisclosure')?.value ?? '').trim() : null;
+        const aiFields = disclosure !== null && disclosure !== _wdAiDisclosure(w).trim() ? { aiDisclosure: disclosure } : {};
+        sendToCS({ action: 'vrcUpdateWorld', worldId, name, description, tags, ...capacityFields, ...aiFields });
     } else if (publishRequest) {
         sendToCS({ action: 'vrcSetWorldPublished', ...publishRequest });
     } else {
@@ -1664,6 +1734,10 @@ function onWorldUpdateResult(data) {
             if (data.tags != null) w.tags = data.tags;
             if (data.capacity != null) w.capacity = data.capacity;
             if (data.recommendedCapacity != null) w.recommendedCapacity = data.recommendedCapacity;
+            if (data.aiDisclosure != null) {
+                w.aiDisclosure = data.aiDisclosure;
+                if (_wdRawJsonCache[w.id]) _wdRawJsonCache[w.id].aiDisclosure = data.aiDisclosure;
+            }
             renderWorldSearchDetail(w);
         }
         const myWorld = (typeof _myWorldsData !== 'undefined') ? _myWorldsData.find(x => x.id === data.worldId) : null;

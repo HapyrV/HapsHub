@@ -73,6 +73,24 @@ public class UsersAPI(VRChatApiService ctx)
         catch (Exception ex) { ctx.Log($"UpdatePrivacyFlags exception: {ex.Message}"); return false; }
     }
 
+    /// <summary>Shows or hides your 18+ badge. Only for accounts that are age verified.</summary>
+    public async Task<bool> UpdateAgeVerificationVisibleAsync(bool visible)
+    {
+        if (!ctx.IsLoggedIn || ctx.CurrentUserId == null || ctx.CurrentUserRaw?["ageVerified"]?.Value<bool?>() != true) return false;
+        try
+        {
+            var payload = new JObject { ["ageVerificationStatus"] = visible ? "18+" : "hidden" };
+            var content = new StringContent(payload.ToString(), Encoding.UTF8, "application/json");
+            var resp = await ctx._http.PutAsync($"{VRChatApiService.BASE}/users/{ctx.CurrentUserId}", content);
+            var body = await resp.Content.ReadAsStringAsync();
+            ctx.Log($"UpdateAgeVerificationVisible: {(int)resp.StatusCode}");
+            if (!resp.IsSuccessStatusCode) return false;
+            ctx.CurrentUserRaw = JObject.Parse(body);
+            return true;
+        }
+        catch (Exception ex) { ctx.Log($"UpdateAgeVerificationVisible exception: {ex.Message}"); return false; }
+    }
+
     private JObject? _config;
 
     private async Task<JObject?> GetConfigAsync()

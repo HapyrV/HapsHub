@@ -365,11 +365,19 @@ const _MYP_PRIVACY_FIELDS = [
 ];
 
 function _mypPrivacyOn(u, field, inverted) {
+    if (field === 'ageVerificationStatus') return u[field] !== 'hidden';
     return inverted ? !u[field] : !!u[field];
 }
 
+// VRChat only lets age verified people pick whether their 18+ badge shows, and stores it as text, not on/off.
+function _mypPrivacyFields(u) {
+    return u?.ageVerified
+        ? [..._MYP_PRIVACY_FIELDS, ['ageVerificationStatus', 'profiles.privacy.age_verification', 'Show Age Verification', false]]
+        : _MYP_PRIVACY_FIELDS;
+}
+
 function mypInfosEditHtml() {
-    const cells = _MYP_PRIVACY_FIELDS.map(([field, key, fallback]) => `<div style="display:flex;flex-direction:column;min-width:0;">
+    const cells = _mypPrivacyFields(currentVrcUser).map(([field, key, fallback]) => `<div style="display:flex;flex-direction:column;min-width:0;">
         <div class="sf-section-label" style="margin-top:0;">${esc(t(key, fallback))}</div>
         <select id="mypPrivacy_${field}" class="wd-create-select" style="width:100%;">
             <option value="1">${esc(t('common.on', 'On'))}</option>
@@ -386,7 +394,7 @@ function mypInfosEditHtml() {
 }
 
 function _mypInitPrivacySelects(u) {
-    _MYP_PRIVACY_FIELDS.forEach(([field, , , inverted]) => {
+    _mypPrivacyFields(u).forEach(([field, , , inverted]) => {
         const sel = document.getElementById(`mypPrivacy_${field}`);
         if (!sel) return;
         sel.value = _mypPrivacyOn(u, field, inverted) ? '1' : '0';
@@ -403,7 +411,10 @@ function mypSaveInfos(u) {
         const value = inverted ? sel.value !== '1' : sel.value === '1';
         if (value !== !!u[field]) fields[field] = value;
     });
-    if (!Object.keys(fields).length) {
+    const ageSel = u.ageVerified ? document.getElementById('mypPrivacy_ageVerificationStatus') : null;
+    const showAge = ageSel ? ageSel.value === '1' : null;
+    const ageChanged = showAge !== null && showAge !== _mypPrivacyOn(u, 'ageVerificationStatus', false);
+    if (!Object.keys(fields).length && !ageChanged) {
         cancelMyField('infos');
         return;
     }
@@ -412,7 +423,7 @@ function mypSaveInfos(u) {
         saveBtn.disabled = true;
         saveBtn.textContent = t('common.saving', 'Saving...');
     }
-    sendToCS({ action: 'vrcSetPrivacySettings', fields });
+    sendToCS({ action: 'vrcSetPrivacySettings', fields, ...(ageChanged ? { showAgeVerification: showAge } : {}) });
 }
 
 function onPrivacySettingResult(payload) {

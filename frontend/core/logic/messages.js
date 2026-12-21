@@ -1376,6 +1376,7 @@ case 'vrcNews':
                 if (typeof renderGdInstanceHistory === 'function') renderGdInstanceHistory(payload.groupId, payload.events);
                 break;
             case 'vrcPrivacySettingResult':
+                if (typeof netOnPrivacyResult === 'function') setTimeout(() => netOnPrivacyResult(payload), 0);
                 if (typeof onPrivacySettingResult === 'function') onPrivacySettingResult(payload);
                 break;
             case 'vrcReportOptions':
@@ -1423,6 +1424,10 @@ case 'vrcNews':
             case 'vrcCreditActivity':
                 if (typeof onCreditActivity === 'function') onCreditActivity(payload);
                 break;
+            case 'vrcWorldRating': onWorldRating(payload); break;
+            case 'vrcExploreShelves': if (typeof exiOnShelves === 'function') exiOnShelves(payload); break;
+            case 'vrcExploreShelfContent': if (typeof exiOnContent === 'function') exiOnContent(payload); break;
+            case 'hubTimelineHidden': if (typeof onTimelineHidden === 'function') onTimelineHidden(payload); break;
             case 'vrcStore':
                 if (typeof onStoreListings === 'function') onStoreListings(payload);
                 break;

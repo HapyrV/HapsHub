@@ -1671,6 +1671,10 @@
         const items = opts?.inProfile ? [] : [
             { icon: 'person', label: cm('friend.view_profile', 'View Profile'), action: () => navOpenModal('friend', id, f?.displayName || '') },
         ];
+        if (f && typeof ftlIsHidden === 'function') {
+            const hidden = ftlIsHidden(id);
+            tools.push({ icon: hidden ? 'visibility' : 'visibility_off', label: hidden ? cm('friend.timeline_show', 'Show in Timeline') : cm('friend.timeline_hide', 'Hide from Timeline'), action: () => ftlSetHidden(id, f.displayName, !hidden) });
+        }
         if (f) {
             const loc = f.location || '';
             const { instanceType } = parseFriendLocation(loc);

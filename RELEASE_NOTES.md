@@ -1,4 +1,22 @@
-﻿# HapsHub 1.1.4
+﻿# HapsHub 1.2.0
+
+Built on VRCNext 2027.2.6.
+
+**New from VRCNext**
+- **Autostarts** window: the apps that start with VRChat now have their own window. HapsHub's launch switches and "Start with VR" toggles still work, and use the same list.
+- Stores for groups and worlds.
+- Fixes: Frameshot crashes with old and new SteamVR versions, and your own player and world encounters.
+
+**New from VRCX**
+- **Explore Instances**: browse VRChat's lists of open instances and join from there.
+- Worlds: like or dislike a world. On your own worlds, set the AI content tags and a disclosure text.
+- Friends timeline: right-click a friend and pick "Hide from Timeline" to leave them out. A button on the timeline lists hidden people so you can show them again.
+- Search shows the last 10 things you opened from it.
+- Queue alarm can repeat until you return to HapsHub (60 seconds at most).
+- Mutual Network offers to turn on sharing if you have it off.
+- Your profile: choose whether your 18+ verification is shown (age verified accounts only).
+
+# HapsHub 1.1.4
 
 Built on VRCNext 2027.2.4.
 

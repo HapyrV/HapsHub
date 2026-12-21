@@ -676,6 +676,7 @@ function loadSettingsToUI(s) {
     renderLaunchAddonLists();
     sendToCS({ action: 'autoStartAppsGet' });
     sendToCS({ action: 'getKnownVrApps' });
+    sendToCS({ action: 'hubTimelineHidden' });
     updateFolderFilterOptions(settings.folders);
     currentTheme = s.Theme || s.theme || 'vrcn';
     currentSpecialTheme = s.SpecialTheme || s.specialTheme || '';

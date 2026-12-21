@@ -38,8 +38,8 @@ public sealed class UpstreamWatchModule : IHubModule
 
     public static readonly IReadOnlyList<UpstreamSource> DefaultSources = new[]
     {
-        new UpstreamSource("vrcnext", "VRCNext", "shinyflvre/VRCNext", "main", "7589396256a73a4a0364f683d7788b69217fce12"),
-        new UpstreamSource("vrcx", "VRCX", "vrcx-team/VRCX", "master", "30e00095b817117660180db96865e158e07d5c0a"),
+        new UpstreamSource("vrcnext", "VRCNext", "shinyflvre/VRCNext", "main", "f8cc7268d366cb4be8bef45c461c0d0b2d995bc1"),
+        new UpstreamSource("vrcx", "VRCX", "vrcx-team/VRCX", "master", "d3a4de583c45287e943147cf266d8d7418326478"),
         new UpstreamSource("spacecalibrator", "Space Calibrator", "hyblocker/OpenVR-SpaceCalibrator", "develop", null),
     };
 

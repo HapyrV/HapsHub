@@ -508,8 +508,84 @@ public class WorldAPI
         catch (Exception ex) { ctx.Log($"DeleteWorldPersistentData exception: {ex.Message}"); return false; }
     }
 
+    /// <summary>Your own rating of a world: "like", "dislike" or "" for none. Ok is false when VRChat didn't answer.</summary>
+    public Task<(bool ok, string value)> GetWorldRatingAsync(string worldId) => SendWorldRatingAsync(HttpMethod.Get, worldId, null);
+
+    /// <summary>Likes or dislikes a world; an empty value takes the rating back.</summary>
+    public Task<(bool ok, string value)> SetWorldRatingAsync(string worldId, string value)
+        => value is "like" or "dislike"
+            ? SendWorldRatingAsync(HttpMethod.Put, worldId, value)
+            : SendWorldRatingAsync(HttpMethod.Delete, worldId, null);
+
+    private async Task<(bool ok, string value)> SendWorldRatingAsync(HttpMethod method, string worldId, string? value)
+    {
+        if (!ctx.IsLoggedIn || !worldId.StartsWith("wrld_")) return (false, "");
+        try
+        {
+            using var request = new HttpRequestMessage(method, $"{VRChatApiService.BASE}/worlds/{Uri.EscapeDataString(worldId)}/rating");
+            if (value != null)
+                request.Content = new StringContent(new JObject { ["value"] = value }.ToString(Formatting.None), Encoding.UTF8, "application/json");
+            var resp = await ctx._http.SendAsync(request);
+            var body = await resp.Content.ReadAsStringAsync();
+            if (!resp.IsSuccessStatusCode)
+            {
+                // No rating yet is an answer, not a failure.
+                if (method == HttpMethod.Get && resp.StatusCode == System.Net.HttpStatusCode.NotFound) return (true, "");
+                ctx.Log($"WorldRating {method} {(int)resp.StatusCode}");
+                return (false, "");
+            }
+            if (method == HttpMethod.Delete) return (true, "");
+            return (true, string.IsNullOrWhiteSpace(body) ? value ?? "" : (JToken.Parse(body) as JObject)?["value"]?.ToString() ?? "");
+        }
+        catch (Exception ex) { ctx.Log($"WorldRating exception: {ex.Message}"); return (false, ""); }
+    }
+
+    /// <summary>The rows VRChat's own Explore page shows (busy public and group instances); null when it failed.</summary>
+    public async Task<JArray?> GetExploreShelvesAsync()
+    {
+        if (!ctx.IsLoggedIn) return null;
+        try
+        {
+            var resp = await ctx._http.GetAsync($"{VRChatApiService.BASE}/infoPush?require=content-shelf&include=user-all&discover=true");
+            var body = await resp.Content.ReadAsStringAsync();
+            if (resp.IsSuccessStatusCode) return ExploreShelves(JArray.Parse(body));
+            ctx.Log($"GetExploreShelves {(int)resp.StatusCode}");
+        }
+        catch (Exception ex) { ctx.Log($"GetExploreShelves exception: {ex.Message}"); }
+        return null;
+    }
+
+    /// <summary>Only the enabled rows that list instances, in VRChat's order. Event rows are on the Calendar page.</summary>
+    public static JArray ExploreShelves(JArray entries) => new(entries.OfType<JObject>()
+        .Where(e => e["type"]?.ToString() == "ContentShelf" && e["isEnabled"]?.Value<bool?>() == true
+                    && (e["data"] as JObject)?["contentSource"] is JObject source && source["kind"]?.ToString() == "instanceDiscover")
+        .OrderBy(e => e["priority"]?.Value<double?>() ?? 0)
+        .Select(e => new JObject
+        {
+            ["id"] = e["id"]?.ToString() ?? "",
+            ["title"] = e["data"]!["title"]?.ToString().Trim() ?? "",
+            ["subtitle"] = e["data"]!["subtitle"]?.ToString().Trim() ?? "",
+            ["pageSize"] = (e["data"]!["contentSource"]!["pagination"] as JObject)?["pageSize"]?.Value<int?>() ?? 5,
+        }));
+
+    public async Task<JObject?> GetExploreShelfContentAsync(string shelfId, int count, string cursor)
+    {
+        if (!ctx.IsLoggedIn || string.IsNullOrEmpty(shelfId)) return null;
+        try
+        {
+            var url = $"{VRChatApiService.BASE}/infoPush/{Uri.EscapeDataString(shelfId)}/content?n={Math.Clamp(count, 1, 100)}&languageCode=en";
+            if (!string.IsNullOrEmpty(cursor)) url += $"&nextCursor={Uri.EscapeDataString(cursor)}";
+            var resp = await ctx._http.GetAsync(url);
+            var body = await resp.Content.ReadAsStringAsync();
+            if (resp.IsSuccessStatusCode) return JObject.Parse(body);
+            ctx.Log($"GetExploreShelfContent {(int)resp.StatusCode}");
+        }
+        catch (Exception ex) { ctx.Log($"GetExploreShelfContent exception: {ex.Message}"); }
+        return null;
+    }
+
     public async Task<(bool ok, string error)> UpdateWorldAsync(string worldId, string name, string description, List<string> tags,
-        int? capacity = null, int? recommendedCapacity = null)
+        int? capacity = null, int? recommendedCapacity = null, string? aiDisclosure = null)
     {
         if (!ctx.IsLoggedIn) return (false, "Not logged in");
         try
@@ -517,6 +593,7 @@ public class WorldAPI
             var payload = new JObject { ["name"] = name, ["description"] = description, ["tags"] = JArray.FromObject(tags) };
             if (capacity.HasValue) payload["capacity"] = capacity.Value;
             if (recommendedCapacity.HasValue) payload["recommendedCapacity"] = recommendedCapacity.Value;
+            if (aiDisclosure != null) payload["aiDisclosure"] = aiDisclosure;
             var body = payload.ToString(Formatting.None);
             var content = new StringContent(body, Encoding.UTF8, "application/json");
             var resp = await ctx._http.PutAsync($"{VRChatApiService.BASE}/worlds/{worldId}", content);

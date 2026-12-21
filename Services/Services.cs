@@ -339,6 +339,8 @@ public class AppSettings
     public bool ShowFreeStoreItems { get; set; } = true;
     // Free store listing ids already shown, per VRChat user id; the popup only returns for new ones.
     public Dictionary<string, List<string>> FreeStoreSeenListings { get; set; } = new();
+    // People left out of the friends timeline: id -> name when hidden.
+    public Dictionary<string, string> TimelineHiddenFriends { get; set; } = new();
     public bool EnableProfileIconFrames { get; set; } = true;
     public bool SquareIconFrames { get; set; } = true;
     public bool EnableNameplateDecoration { get; set; } = true;
