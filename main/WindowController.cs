@@ -33,7 +33,7 @@ public class WindowController
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hWnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hWnd);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint hWnd);
-    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint hWnd, uint dwFlags);
+    [DllImport("user32.dll")] private static extern nint MonitorFromRect(ref RECT lprc, uint dwFlags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hWnd);
     [DllImport("user32.dll")] private static extern bool GetWindowPlacement(nint hWnd, ref WINDOWPLACEMENT lpwndpl);
@@ -180,11 +180,14 @@ public class WindowController
             // No frame: the page fills the window. But Windows places a maximized window 8 px past every
             // screen edge (where its frame would be), so the top bar, the window buttons and the bottom of
             // the page were cut off. When maximized, the page gets exactly the monitor's work area instead.
+            // The monitor comes from the rectangle Windows is about to use (rgrc[0]), not from where the window still
+            // is: maximized straight onto another monitor, the page was laid out on the old one and all went black.
             if (IsZoomed(hWnd))
             {
+                var target = Marshal.PtrToStructure<RECT>(lParam); // NCCALCSIZE_PARAMS.rgrc[0] comes first
                 var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-                if (GetMonitorInfo(MonitorFromWindow(hWnd, 2 /*MONITOR_DEFAULTTONEAREST*/), ref mi))
-                    Marshal.StructureToPtr(mi.rcWork, lParam, false); // NCCALCSIZE_PARAMS.rgrc[0] comes first
+                if (GetMonitorInfo(MonitorFromRect(ref target, 2 /*MONITOR_DEFAULTTONEAREST*/), ref mi))
+                    Marshal.StructureToPtr(mi.rcWork, lParam, false);
             }
             return 0;
         }
