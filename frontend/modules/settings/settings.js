@@ -47,29 +47,8 @@ function _renderExeList(listId, list, removeFn) {
     ).join('');
 }
 
-function renderExtraExeDesktop(l) { _renderExeList('extraExeDesktopList', l, 'removeExtraExeDesktop'); }
-function renderExtraExeVR(l)      { _renderExeList('extraExeVRList',      l, 'removeExtraExeVR'); if (typeof renderKnownVrApps === 'function') renderKnownVrApps(); }
-
-// legacy — kept so i18n.js re-render calls don't break on old references
-
 function browseExe(t) {
     sendToCS({ action: 'browseExe', target: t });
-}
-
-function removeExtraExeDesktop(i) {
-    if (settings.extraExeDesktop) {
-        settings.extraExeDesktop.splice(i, 1);
-        renderExtraExeDesktop(settings.extraExeDesktop);
-        autoSave();
-    }
-}
-
-function removeExtraExeVR(i) {
-    if (settings.extraExeVR) {
-        settings.extraExeVR.splice(i, 1);
-        renderExtraExeVR(settings.extraExeVR);
-        autoSave();
-    }
 }
 
 function saveSettings() {
@@ -103,16 +82,12 @@ function saveSettings() {
             folders: settings.folders || [],
             relayEnabledFolders: settings.relayEnabledFolders,
             vrcPath: document.getElementById('setVrcPath').value,
-            extraExeDesktop: settings.extraExeDesktop || [],
-            extraExeVR: settings.extraExeVR || [],
             launchHapticsApps: settings.launchHapticsApps || [],
             launchFaceTrackingApps: settings.launchFaceTrackingApps || [],
             launchFbtApps: settings.launchFbtApps || [],
             launchCustomSwitches: settings.launchCustomSwitches || [],
             launchSwitchNames: settings.launchSwitchNames || {},
-            closeWithVrc:       document.getElementById('setCloseWithVrc')?.checked       ?? false,
             startAlwaysWithVrc: document.getElementById('setStartAlwaysWithVrc')?.checked ?? true,
-            extraExe: [], // clear legacy field so migration doesn't re-fire after user deletes apps
             autoStart: false, // legacy kept for JSON compat
             relayAutoStartVR:        document.getElementById('setAutoStartVR')?.checked       ?? false,
             relayAutoStartDesktop:   document.getElementById('setAutoStartDesktop')?.checked  ?? false,
@@ -446,7 +421,6 @@ function initAutoSave() {
         'setFriendsSidebarLocationOnly','setFriendsSidebarPreviewCollapsed','setFriendsSidebarPreviewOpen','setPeopleAlwaysStats',
         'setRandomBg','setClockEnabled','setDateEnabled','setShowVrcPlus','setShowVrcCredits','setShowApiHealth',
         'setAutoStartVR','setAutoStartDesktop',
-        'setCloseWithVrc','setStartAlwaysWithVrc',
         'setCbAutoStartVR','setCbAutoStartDesktop',
         'setSfAutoStartVR',
         'setYtAutoStartVR','setYtAutoStartDesktop','setYtAutoStartSteam',
@@ -629,15 +603,6 @@ function loadSettingsToUI(s) {
     if (typeof applyDecorationsSetting === 'function') applyDecorationsSetting();
     settings.folders = s.WatchFolders || s.watchFolders || s.folders || [];
     settings.relayEnabledFolders = s.RelayEnabledFolders ?? s.relayEnabledFolders ?? null;
-    settings.extraExe = s.ExtraExe || s.extraExe || [];
-    // Migration: if new lists are empty but legacy extraExe has items, pre-populate both lists from it
-    const _legacyExe = settings.extraExe;
-    settings.extraExeDesktop = (s.ExtraExeDesktop || s.extraExeDesktop || []).length
-        ? (s.ExtraExeDesktop || s.extraExeDesktop)
-        : (_legacyExe.length ? [..._legacyExe] : []);
-    settings.extraExeVR = (s.ExtraExeVR || s.extraExeVR || []).length
-        ? (s.ExtraExeVR || s.extraExeVR)
-        : (_legacyExe.length ? [..._legacyExe] : []);
     settings.launchHapticsApps      = s.LaunchHapticsApps      || [];
     settings.launchFaceTrackingApps = s.LaunchFaceTrackingApps || [];
     settings.launchFbtApps          = s.LaunchFbtApps          || [];
@@ -645,8 +610,6 @@ function loadSettingsToUI(s) {
     settings.launchCustomSwitches = (s.LaunchCustomSwitches || []).map(x => ({ id: x.Id || x.id, name: x.Name || x.name || '', icon: x.Icon || x.icon || 'rocket_launch',
         on: !!(x.On ?? x.on), vrOnly: !!(x.VrOnly ?? x.vrOnly), apps: x.Apps || x.apps || [] })).filter(x => x.id);
     settings.launchSwitchNames = s.LaunchSwitchNames || {};
-    const _cwvEl = document.getElementById('setCloseWithVrc');
-    if (_cwvEl) _cwvEl.checked = s.CloseWithVrc ?? s.closeWithVrc ?? false;
     const _sawvEl = document.getElementById('setStartAlwaysWithVrc');
     if (_sawvEl) _sawvEl.checked = s.StartAlwaysWithVrc ?? s.startAlwaysWithVrc ?? true;
     settings.notifySoundEnabled = s.NotifySoundEnabled ?? s.notifySoundEnabled ?? false;
@@ -710,9 +673,8 @@ function loadSettingsToUI(s) {
     renderWebhookCards(settings.webhooks);
     renderFolders(settings.folders);
     if (typeof renderRelayFolders === 'function') renderRelayFolders();
-    renderExtraExeDesktop(settings.extraExeDesktop);
-    renderExtraExeVR(settings.extraExeVR);
     renderLaunchAddonLists();
+    sendToCS({ action: 'autoStartAppsGet' });
     sendToCS({ action: 'getKnownVrApps' });
     updateFolderFilterOptions(settings.folders);
     currentTheme = s.Theme || s.theme || 'vrcn';
@@ -2579,12 +2541,12 @@ function renderKnownVrApps(apps) {
     if (Array.isArray(apps)) _knownVrApps = apps;
     const box = document.getElementById('knownVrAppToggles');
     if (!box) return;
-    const list = (settings.extraExeVR || []).map(p => p.toLowerCase());
+    const list = _astApps.filter(a => a.enabled && a.scope !== 'desktop').map(a => (a.target || '').toLowerCase());
     box.innerHTML = _knownVrApps.map(a => {
         const label = tf('settings.launch.start_app', { name: a.name }, 'Start {name}');
         if (!a.path) {
             return `<div class="sf-toggle-row disabled" data-known-app="${esc(a.id)}"><span>${esc(label)} <span class="set-desc" style="display:inline;">${esc(t('settings.launch.not_installed', 'Not installed'))}</span></span>
-                <button class="vrcn-button" onclick="browseExe('extra-vr')" title="${esc(t('settings.launch.find_app', 'Point to it'))}"><span class="msi" style="font-size:16px;">folder_open</span></button></div>`;
+                <button class="vrcn-button" onclick="browseExe('autostart-add-vr')" title="${esc(t('settings.launch.find_app', 'Point to it'))}"><span class="msi" style="font-size:16px;">folder_open</span></button></div>`;
         }
         const on = list.includes(a.path.toLowerCase());
         return `<div class="sf-toggle-row" data-known-app="${esc(a.id)}" title="${esc(a.path)}"><span>${esc(label)}</span><label class="toggle"><input type="checkbox" ${on ? 'checked' : ''} onchange="setKnownVrApp('${jsq(a.id)}', this.checked)"><div class="toggle-track"><div class="toggle-knob"></div></div></label></div>`;
@@ -2593,9 +2555,19 @@ function renderKnownVrApps(apps) {
 
 function setKnownVrApp(id, on) {
     const app = _knownVrApps.find(a => a.id === id);
-    if (!app || !app.path) return;
-    settings.extraExeVR = (settings.extraExeVR || []).filter(p => p.toLowerCase() !== app.path.toLowerCase());
-    if (on) settings.extraExeVR.push(app.path);
-    renderExtraExeVR(settings.extraExeVR);
-    autoSave();
+    if (!app || !app.path || !_astLoaded) return;
+    // These switches are entries in the Autostarts window, so both show the same thing.
+    const entry = _astApps.find(a => (a.target || '').toLowerCase() === app.path.toLowerCase());
+    if (!entry) {
+        if (on) _astApps.push({ id: _astNewId(), enabled: true, name: app.name, target: app.path, scope: 'vr', runPolicy: 'skipIfRunning', stopPolicy: 'keepRunning', delaySeconds: 0 });
+    } else if (on) {
+        if (entry.enabled && entry.scope === 'desktop') entry.scope = 'all';
+        else if (!entry.enabled) { entry.enabled = true; entry.scope = 'vr'; }
+    } else if (entry.scope === 'all') {
+        entry.scope = 'desktop';
+    } else {
+        entry.enabled = false;
+    }
+    _astSave();
+    astRender();
 }

@@ -303,6 +303,7 @@ public class AppSettings
     // Switches the user added to the Launch window, and new names for any switch (key: the switch's id).
     public List<HapsHub.Core.CustomLaunchSwitch> LaunchCustomSwitches { get; set; } = new();
     public Dictionary<string, string> LaunchSwitchNames { get; set; } = new();
+    public List<AutoStartApp> AutoStartApps { get; set; } = new();
     public bool AutoStart { get; set; }
     public bool StartWithWindows { get; set; }
     public bool PostAll { get; set; }
@@ -772,6 +773,7 @@ public class AppSettings
     public bool DuplicateFriendRemovedCleaned { get; set; } = false;
 
     public bool ExtraExeAutoStartMigrated { get; set; } = false;
+    public bool AutoStartAppsMigrated { get; set; } = false;
 
     public int RewindShownYear { get; set; } = 0;
 
@@ -860,6 +862,54 @@ public class AppSettings
         public string Name { get; set; } = "";
         public string Url { get; set; } = "";
         public bool Enabled { get; set; }
+    }
+
+    public class AutoStartApp
+    {
+        public const string ScopeAll            = "all";
+        public const string ScopeDesktop        = "desktop";
+        public const string ScopeVr             = "vr";
+        public const string RunAlways           = "always";
+        public const string RunSkipIfRunning    = "skipIfRunning";
+        public const string StopKeepRunning     = "keepRunning";
+        public const string StopClose           = "close";
+        public const int    MaxDelaySeconds     = 3600;
+
+        public string Id           { get; set; } = "";
+        public bool   Enabled      { get; set; } = true;
+        public string Name         { get; set; } = "";
+        public string Target       { get; set; } = "";
+        public string Scope        { get; set; } = ScopeAll;
+        public string RunPolicy    { get; set; } = RunAlways;
+        public string StopPolicy   { get; set; } = StopKeepRunning;
+        public int    DelaySeconds { get; set; }
+
+        public bool MatchesMode(bool vr) => Scope switch
+        {
+            ScopeDesktop => !vr,
+            ScopeVr      => vr,
+            _            => true,
+        };
+
+        public static string DefaultName(string target)
+        {
+            var name = "";
+            try { name = Path.GetFileNameWithoutExtension((target ?? "").Trim().Trim('"')) ?? ""; } catch { }
+            return string.IsNullOrWhiteSpace(name) ? "App" : name;
+        }
+
+        public void Normalize()
+        {
+            Id     = string.IsNullOrWhiteSpace(Id) ? Guid.NewGuid().ToString("N") : Id.Trim();
+            Target = (Target ?? "").Trim().Trim('"');
+            Name   = (Name ?? "").Trim();
+            if (Name.Length > 64) Name = Name[..64];
+            if (Name.Length == 0) Name = DefaultName(Target);
+            if (Scope != ScopeDesktop && Scope != ScopeVr) Scope = ScopeAll;
+            if (RunPolicy != RunSkipIfRunning) RunPolicy = RunAlways;
+            if (StopPolicy != StopClose) StopPolicy = StopKeepRunning;
+            DelaySeconds = Math.Clamp(DelaySeconds, 0, MaxDelaySeconds);
+        }
     }
 
     private static readonly string FilePath = HubPaths.Data("settings.json");

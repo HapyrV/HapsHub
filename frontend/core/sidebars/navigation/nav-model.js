@@ -40,7 +40,15 @@ const NAV_ITEMS_DEF = {
     'avatar-scaling':   { icon: 'height',          tab: 24, i18n: 'nav.avatar_scaling',     label: 'Avatar Scaling' },
     'action-flow':      { icon: 'auto_awesome',    tab: 25, i18n: 'nav.action_flow',        label: 'Action Flow'      },
     'status-schedule':  { icon: 'event_available', tab: 27, i18n: 'nav.status_schedule',    label: 'Status Schedule',  defaultFolder: 'folder-tools' },
+    'autostarts':       { icon: 'apps',            open: 'openAutostartsModal', i18n: 'nav.autostarts', label: 'Autostarts', defaultFolder: 'folder-tools' },
 };
+
+function navOpenItem(key) {
+    const def = NAV_ITEMS_DEF[key];
+    if (!def) return;
+    if (def.open) { if (typeof window[def.open] === 'function') window[def.open](); }
+    else if (typeof showTab === 'function') showTab(def.tab);
+}
 
 const NAV_ICON_OPTIONS = [
     // Nav defaults
@@ -105,7 +113,7 @@ const NAV_DEFAULT_LAYOUT = [
             'chatbox','media-relay','frame-shot','osc-tool',
             'activity-log','meet-network','friend-schedule','world-map','hapsplorer','history','youtube-tunnel','oyasumi','ovr-advanced','spacecal','vrct','ovrtoolkit','voice-fight',
             'discord-presence','vr-overlay','permini','kikitan-xd','event-snipe','avatar-scaling','action-flow',
-            'status-schedule',
+            'status-schedule','autostarts',
         ],
     },
     { type: 'item', key: 'settings' },
@@ -167,7 +175,7 @@ function navApplyStartPage() {
             return;
         }
         const def = NAV_ITEMS_DEF[start];
-        if (!def) {
+        if (!def || def.open) {
             record(`skipped invalid-start=${start}`);
             return;
         }
