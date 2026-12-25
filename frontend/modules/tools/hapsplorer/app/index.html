@@ -15,7 +15,8 @@
       <button data-view="items">Items</button>
       <button data-view="avatars">Avatars</button>
       <button data-view="shops">Shops</button>
-      <button data-view="bookmarks" title="Your bookmarked items and shops">Bookmarks</button>
+      <button data-view="owned" title="Items you marked &quot;I own this&quot; (open an item, or press M)">Owned</button>
+      <button data-view="bookmarks"title="Your bookmarked items and shops">Bookmarks</button>
       <button data-view="tiers" title="Rank avatars in tiers">Tier list</button>
     </nav>
     <div class="search">
@@ -28,6 +29,8 @@
     <select id="sort" title="Sort">
       <option value="relevance" hidden>Best match</option>
       <option value="popular">Most liked</option>
+      <option value="trending">Trending (2 weeks)</option>
+      <option value="trending-month">Trending (month)</option>
       <option value="newest">Newest</option>
       <option value="oldest">Oldest</option>
       <option value="price">Price: low to high</option>
@@ -85,8 +88,8 @@
   </dialog>
 
   <footer class="credit">
-    Item data: <a href="https://huggingface.co/datasets/vrcatalogue/vrcatalogue-open-data" target="_blank" rel="noopener">VRCatalogue open dataset</a> (CC BY 4.0) and BOOTH.
-    Not affiliated with BOOTH or pixiv.
+    Item data: <a href="https://huggingface.co/datasets/vrcatalogue/vrcatalogue-open-data" target="_blank" rel="noopener">VRCatalogue open dataset</a> (CC BY 4.0), BOOTH, Gumroad and Jinxxy.
+    Not affiliated with BOOTH, pixiv, Gumroad or Jinxxy.
     · Your data in this browser: <a href="#" id="exportLink">Export</a> · <a href="#" id="importLink">Import</a>
   </footer>
   <script src="app.js"></script>

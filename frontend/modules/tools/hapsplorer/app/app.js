@@ -2,8 +2,8 @@
 // Hapsplorer web UI. No build step, no dependencies. All text goes through textContent (h()).
 
 const $ = (s) => document.querySelector(s);
-const LIST_KEYS = ['cat', 'sub', 'avatar', 'tag', 'rawtag', 'bcat', 'rating', 'feat'];
-const SCALAR_KEYS = ['q', 'mode', 'similar', 'shop', 'minprice', 'maxprice', 'minlikes', 'adult', 'status', 'within', 'after', 'before', 'sort', 'seed', 'verified', 'fit'];
+const LIST_KEYS = ['cat', 'sub', 'avatar', 'tag', 'rawtag', 'bcat', 'rating', 'feat', 'store'];
+const SCALAR_KEYS = ['q', 'mode', 'similar', 'shop', 'minprice', 'maxprice', 'minlikes', 'adult', 'status', 'within', 'after', 'before', 'sort', 'seed', 'verified', 'owned', 'fit', 'ai'];
 const PAGE = 60;
 /** The API version this page was written for; the server says which range it accepts (/api/health). */
 const API_VERSION = 1;
@@ -23,6 +23,22 @@ const SHOP_SORTS = [['items', 'Most items'], ['likes', 'Most liked'], ['newest',
 const FEATURE_NAMES = { quest: 'Quest', liltoon: 'lilToon', poiyomi: 'Poiyomi', vrcfury: 'VRCFury', 'modular-avatar': 'Modular Avatar', 'face-tracking': 'Face tracking', mochifitter: 'MochiFitter' };
 // VRCatalogue's "Adult Content" levels. The choice is remembered in this browser (a setting), and shows in the URL.
 const ADULT_MODES = [['safe', 'SFW/Safe only'], ['include', 'All content'], ['suggestive', 'Suggestive'], ['adult_only', 'Adult only']];
+const STORE_NAMES = { booth: 'BOOTH', gumroad: 'Gumroad', jinxxy: 'Jinxxy' };
+const storeName = (it) => STORE_NAMES[it?.store] || 'BOOTH';
+const statusLabel = (it) => ({ ok: 'Available', delisted: 'Delisted', deleted: `Removed from ${storeName(it)}` })[it.status] ?? it.status;
+/** A shop's own site. Other stores' shops are "<store>:<seller>"; BOOTH's are the bare subdomain. */
+function shopSite(sub) {
+  const [a, b] = sub.split(':');
+  if (b === undefined) return { store: 'BOOTH', url: `https://${sub}.booth.pm/`, label: `${sub}.booth.pm` };
+  if (a === 'gumroad') return { store: 'Gumroad', url: `https://${b}.gumroad.com/`, label: `${b}.gumroad.com` };
+  return { store: 'Jinxxy', url: `https://jinxxy.com/${encodeURIComponent(b)}`, label: `jinxxy.com/${b}` };
+}
+/** Another store's listed price in its own currency (Gumroad counts yen and won in whole units, the rest in hundredths). */
+function sourceMoney(det) {
+  const cur = det.sourceCurrency, whole = cur === 'JPY' || (cur === 'KRW' && det.summary.store === 'gumroad');
+  const amount = det.sourcePrice / (whole ? 1 : 100);
+  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur }).format(amount); } catch { return `${amount} ${cur}`; }
+}
 const RATING_NAMES = { sfw: 'Safe', suggestive: 'Suggestive', nsfw: 'NSFW', unknown: 'Unrated' };
 
 const store = {
@@ -95,6 +111,7 @@ function apiParams(f, page) {
   // (older clients without the option keep their likes order), so ask for it.
   if ((f.q || f.similar) && !f.sort) p.set('sort', 'relevance');
   if (madeForOn(f)) p.set('maxav', String(MADE_FOR_MAX));
+  if (f.owned) p.set('owned_ids', Object.keys(state.owned).join(','));
   hideParams(p, f.shop);
   return p;
 }
@@ -133,11 +150,16 @@ function go(view, vp = {}, push = true) {
   render();
   scrollTo(0, 0);
 }
+/** Lights the top bar's button. "Owned" is the item grid with the owned filter on, so it takes the place of "Items". */
+function syncViews() {
+  const v = state.view === 'items' && state.f.owned ? 'owned' : state.view;
+  document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === v || b.dataset.view === v + 's'));
+}
 function render() {
   const v = state.view;
   document.body.dataset.view = v;
   document.title = 'Hapsplorer';
-  document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === v || b.dataset.view === v + 's'));
+  syncViews();
   $('#itemsView').hidden = v !== 'items';
   $('#pageView').hidden = v === 'items';
   sb.itemsBox.hidden = v !== 'items';
@@ -171,7 +193,7 @@ function showItems(push = true) {
   const from = state.view;
   state.view = 'items';
   writeUrl(push || from !== 'items');
-  if (from !== 'items') render(); else { renderTabs(); search(); }
+  if (from !== 'items') render(); else { syncViews(); renderTabs(); search(); }
 }
 /** Items view with fresh filters (the adult setting is kept). */
 function browse(f) {
@@ -203,7 +225,11 @@ async function loadMore(id = state.reqId, first = false) {
   state.loading = true;
   const page = state.page + 1;
   try {
-    const res = await api('/api/search?' + apiParams(state.f, page));
+    const params = apiParams(state.f, page);
+    // Later pages use the owned list the search started with: marking an item mid-scroll must not shift the paging.
+    if (params.has('owned')) params.set('owned_ids', new URLSearchParams(state.searched).get('owned_ids'));
+    // Owned ids go in the body: a long list doesn't fit in a URL.
+    const res = await (params.has('owned') ? api('/api/search', { method: 'POST', body: params }) : api('/api/search?' + params));
     if (id !== state.reqId) return;
     state.page = page;
     state.total = res.total;
@@ -213,6 +239,7 @@ async function loadMore(id = state.reqId, first = false) {
     if (first) { clearStale(); state.facets = res.facets; renderSidebar(); renderChips(); renderTabs(); renderWarnings(res.warnings); }
     $('#count').textContent = `${res.total.toLocaleString()} items · ${Math.round(res.tookMs)} ms`;
     $('#empty').hidden = res.total > 0;
+    $('#empty').textContent = state.f.owned && !Object.keys(state.owned).length ? 'Nothing marked yet: open an item and press "I own this".' : 'No items match these filters.';
     appendCards(res.items, start);
   } catch (e) {
     if (first && id === state.reqId) clearStale();
@@ -309,19 +336,22 @@ function openViewer(images, start) {
 }
 function card(it, index, list = state.items, box = $('#grid')) {
   const badges = h('div', { class: 'badges' },
+    it.store && it.store !== 'booth' && h('span', { class: `badge store ${it.store}`, text: storeName(it) }),
     isNew(it) && h('span', { class: 'badge new', text: 'NEW' }),
     state.owned[it.id] && h('span', { class: 'badge owned', text: 'OWNED' }),
     it.adult && h('span', { class: 'badge adult', text: 'R-18' }),
-    it.status !== 'ok' && h('span', { class: 'badge', text: it.status }));
+    it.ai && h('span', { class: 'badge ai', text: 'AI', title: 'The seller says generative AI was used' }),
+    it.status !== 'ok' && h('span', { class: 'badge', text: it.status === 'deleted' ? 'Removed' : statusLabel(it) }));
   const thumb = h('div', { class: 'thumb' },
     it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
-             : h('div', { class: 'ph', text: it.boothCategory || 'BOOTH item' }),
+             : h('div', { class: 'ph', text: it.boothCategory || `${storeName(it)} item` }),
     badges, bmButton(it.id));
   return h('article', { class: 'card', tabindex: '0', 'data-i': index, 'data-id': it.id, onclick: () => openItem(index, list, box),
     onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openItem(index, list, box); } },
     thumb,
     h('div', { class: 'body' },
-      h('div', { class: 'title', translate: 'yes', text: it.title || `#${it.id}` }),
+      it.title ? h('div', { class: 'title', translate: 'yes', text: it.title })
+        : h('div', { class: 'title untitled', text: `#${it.id}`, title: it.status === 'deleted' ? null : `Title not loaded yet: ${storeName(it)} is asked for it now` }),
       h('div', { class: 'shop', text: it.shop || '' }),
       h('div', { class: 'meta' },
         h('span', { class: 'price', title: it.priceReason ? `Price: ${it.priceReason}` : null }, money(it.priceJpy),
@@ -338,7 +368,7 @@ const sb = {};
 function buildSidebar() {
   const s = $('#sidebar');
   sb.cats = h('div'); sb.avatars = h('div'); sb.tagSuggest = h('div', { class: 'suggest', hidden: true });
-  sb.ratings = h('div'); sb.feats = h('div'); sb.bcats = h('div');
+  sb.ratings = h('div'); sb.feats = h('div'); sb.bcats = h('div'); sb.stores = h('div');
   sb.avatarFind = h('input', { class: 'find', type: 'search', placeholder: 'Find an avatar…', oninput: () => renderAvatars() });
   sb.tagFind = h('input', { class: 'find', type: 'search', placeholder: 'Add a tag…', oninput: debounce(suggestTags, 180) });
   sb.verified = h('input', { type: 'checkbox', onchange: (e) => setFilter('verified', e.target.checked ? '1' : null) });
@@ -354,29 +384,63 @@ function buildSidebar() {
   sb.status = h('select', { onchange: (e) => setFilter('status', e.target.value === 'ok' ? null : e.target.value) },
     [['ok', 'Available'], ['delisted', 'Delisted'], ['all', 'All']].map(([v, t]) => h('option', { value: v, text: t })));
 
+  sb.ai = h('select', { title: 'Items whose seller says generative AI was used', onchange: (e) => setFilter('ai', e.target.value || null) },
+    [['', 'Show AI items'], ['hide', 'Hide AI items'], ['only', 'Only AI items']].map(([v, t]) => h('option', { value: v, text: t })));
+
   sb.within = h('select', { onchange: (e) => setFilter('within', e.target.value || null) }, WITHIN.map(([v, t]) => h('option', { value: v, text: t })));
   sb.hideWord = h('input', { class: 'find', type: 'search', placeholder: 'Hide items with a word…', title: 'Press Enter. Items whose title or tags contain it are hidden (this browser only).',
     onkeydown: (e) => { if (e.key === 'Enter') { addHiddenWord(e.target.value); e.target.value = ''; } } });
   sb.hidden = h('div');
   sb.itemsBox = h('div', { class: 'items-box' },
     h('div', { class: 'sheet-head mobile-only' }, h('b', { text: 'Filters' }), h('button', { class: 'primary', text: 'Show items', onclick: () => openFilters(false) })),
-    h('div', { class: 'sb-cat' }, h('h3', {}, 'Category'), sb.cats),
-    h('div', { class: 'sb-avatar' },
-      h('h3', {}, 'Avatar', h('button', { onclick: openAvatarsDialog, text: 'My avatars ✎' })), sb.avatarFind, sb.avatars,
-      h('label', { class: 'row' }, sb.verified, 'Only checked matches')),
-    h('h3', {}, 'Tags'), sb.tagFind, sb.tagSuggest,
-    h('h3', {}, sb.priceLabel), h('div', { class: 'row' }, sb.minp, '–', sb.maxp),
-    h('h3', {}, 'Likes'), h('div', { class: 'row' }, sb.likes),
-    h('h3', {}, 'Rating'), sb.ratings,
-    h('h3', {}, 'Works with'), sb.feats,
-    h('h3', {}, 'Released'), h('div', { class: 'row' }, sb.within),
-    h('div', { class: 'dates' }, h('label', {}, h('span', { text: 'From' }), sb.after), h('label', {}, h('span', { text: 'To' }), sb.before)),
-    h('h3', {}, 'Adult content & status'), h('div', { class: 'row' }, sb.adult, sb.status),
-    h('h3', {}, 'Hide'), sb.hideWord, sb.hidden,
-    h('h3', {}, 'BOOTH category'), sb.bcats);
+    sbSection({ id: 'cat', cls: 'sb-cat', title: 'Category', keys: ['cat', 'sub'] }, sb.cats),
+    sbSection({ id: 'avatar', cls: 'sb-avatar', title: 'Avatar', keys: ['avatar', 'verified'], extra: h('button', { onclick: openAvatarsDialog, text: 'My avatars ✎' }) },
+      sb.avatarFind, sb.avatars, h('label', { class: 'row' }, sb.verified, 'Only checked matches')),
+    sbSection({ id: 'store', title: 'Store', keys: ['store'] }, sb.stores),
+    sbSection({ id: 'tags', title: 'Tags', keys: ['tag', 'rawtag'] }, sb.tagFind, sb.tagSuggest),
+    sbSection({ id: 'price', title: sb.priceLabel, keys: ['minprice', 'maxprice'] }, h('div', { class: 'row' }, sb.minp, '–', sb.maxp)),
+    sbSection({ id: 'likes', title: 'Likes', keys: ['minlikes'] }, h('div', { class: 'row' }, sb.likes)),
+    sbSection({ id: 'rating', title: 'Rating', keys: ['rating'] }, sb.ratings),
+    sbSection({ id: 'feat', title: 'Works with', keys: ['feat'] }, sb.feats),
+    sbSection({ id: 'released', title: 'Released', keys: ['within', 'after', 'before'] }, h('div', { class: 'row' }, sb.within),
+      h('div', { class: 'dates' }, h('label', {}, h('span', { text: 'From' }), sb.after), h('label', {}, h('span', { text: 'To' }), sb.before))),
+    sbSection({ id: 'adult', title: 'Adult content & status', keys: ['adult', 'status'] }, h('div', { class: 'row' }, sb.adult, sb.status)),
+    sbSection({ id: 'ai', title: 'AI content', keys: ['ai'] }, h('div', { class: 'row' }, sb.ai)),
+    sbSection({ id: 'hide', title: 'Hide', on: () => state.hiddenWords.length > 0 || state.hiddenShops.length > 0 }, sb.hideWord, sb.hidden),
+    sbSection({ id: 'bcat', title: 'Listing category', keys: ['bcat'] }, sb.bcats));
   sb.avatarsBox = buildAvatarFilters();
   s.replaceChildren(sb.itemsBox, sb.avatarsBox);
 }
+
+/** A sidebar section whose header opens and closes it; which ones are closed is remembered in this browser.
+ *  keys: the filters it holds (or on: a test), so a closed section with one of them set shows a dot. */
+const sections = [];
+function sbSection({ id, cls = '', title, keys = [], on, extra }, ...body) {
+  const isClosed = () => store.get('closedSections', []).includes(id);
+  const caret = h('span', { class: 'caret' }), dot = h('span', { class: 'dot', title: 'A filter in here is on', hidden: true });
+  const head = h('h3', { class: 'sec-head', role: 'button', tabindex: 0 }, caret, h('span', { class: 'sec-title' }, title), dot, extra);
+  const box = h('div', { class: `sec ${cls}` }, head, h('div', { class: 'sec-body' }, body));
+  const sync = () => {
+    const closed = isClosed();
+    box.classList.toggle('closed', closed);
+    head.setAttribute('aria-expanded', String(!closed));
+    caret.textContent = closed ? '▸' : '▾';
+    const f = state.f, set = on ? on() : keys.some((k) => (Array.isArray(f[k]) ? f[k].length > 0 : !!f[k]));
+    dot.hidden = !(closed && set);
+  };
+  const toggle = () => {
+    const closed = store.get('closedSections', []).filter((x) => x !== id);
+    if (!isClosed()) closed.push(id);
+    store.set('closedSections', closed);
+    sync();
+  };
+  head.addEventListener('click', (e) => { if (!e.target.closest('button')) toggle(); });
+  head.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); toggle(); } });
+  sections.push(sync);
+  sync();
+  return box;
+}
+const syncSections = () => sections.forEach((s) => s());
 
 // ---------- hidden shops / words (this browser only) ----------
 function renderHidden() {
@@ -389,6 +453,7 @@ function renderHidden() {
 }
 function hiddenChanged() {
   renderHidden();
+  syncSections();
   if (state.view === 'items') search(); else render();
 }
 function addHiddenWord(w) {
@@ -434,6 +499,8 @@ function renderSidebar() {
   renderAvatars();
   sb.ratings.replaceChildren(...fc.ratings.map((r) => facetRow({ label: RATING_NAMES[r.key] || r.key, count: r.count, sel: r.selected, onclick: () => toggleIn('rating', r.key) })));
   sb.feats.replaceChildren(...fc.features.map((r) => facetRow({ label: FEATURE_NAMES[r.key] || r.key, count: r.count, sel: r.selected, onclick: () => toggleIn('feat', r.key) })));
+  // A server from before other stores sends no store counts.
+  sb.stores.replaceChildren(...(fc.stores || []).map((r) => facetRow({ label: r.name, count: r.count, sel: r.selected, onclick: () => toggleIn('store', r.key) })));
   const bc = fc.boothCategories, showAll = sb.bcatsAll;
   sb.bcats.replaceChildren(...(showAll ? bc : bc.slice(0, 12)).map((r) => facetRow({ label: r.name, count: r.count, sel: r.selected, onclick: () => toggleIn('bcat', r.key) })),
     bc.length > 12 ? h('button', { class: 'more', text: showAll ? 'Show fewer' : `Show all ${bc.length}`, onclick: () => { sb.bcatsAll = !showAll; renderSidebar(); } }) : '');
@@ -446,18 +513,21 @@ function renderSidebar() {
   sb.likes.value = f.minlikes || '';
   sb.after.value = f.after || ''; sb.before.value = f.before || ''; sb.within.value = f.within || '';
   renderHidden();
-  sb.adult.value = f.adult || 'safe'; sb.status.value = f.status || 'ok';
+  sb.adult.value = f.adult || 'safe'; sb.status.value = f.status || 'ok'; sb.ai.value = f.ai || '';
   if (document.activeElement !== $('#q')) $('#q').value = f.q || '';
   const rel = $('#sort option[value="relevance"]');
   rel.hidden = !hasRelevance(f);
   $('#sort').value = f.sort || (hasRelevance(f) ? 'relevance' : 'popular');
   document.querySelectorAll('#mode button').forEach((b) => b.classList.toggle('on', (b.dataset.mode || '') === (f.mode || '')));
   $('#myAvatarsBtn').classList.toggle('on', state.myAvatars.length > 0 && sameSet(f.avatar || [], state.myAvatars));
+  syncSections();
 }
 /** Category headers only open and close (no search); the rows inside filter. "All ..." picks the whole category. */
 function renderCats() {
   const f = state.f, fc = state.facets, meta = state.meta;
   const subCounts = Object.fromEntries(fc.subcategories.map((x) => [x.key, x.count]));
+  // A server from before group counts sends none; the group rows then show no number.
+  const groupCounts = Object.fromEntries((fc.subcategoryGroups || []).map((x) => [x.key, x.count]));
   // Open at first: the categories the URL already filters on. After that only the headers open and close them.
   sb.openCats ??= new Set(meta.categories.filter((m) => f.cat?.includes(m.key) || m.subcategories.some((s) => f.sub?.includes(s.key))).map((m) => m.key));
   sb.cats.replaceChildren(...fc.categories.flatMap((c) => {
@@ -469,21 +539,24 @@ function renderCats() {
       h('span', { class: 'caret', text: open ? '▾' : '▸' }), h('span', { text: c.name }),
       catSel || nSel ? h('span', { class: 'dot', title: catSel ? 'Whole category selected' : `${nSel} selected` }) : null,
       h('span', { class: 'n', text: c.count?.toLocaleString() ?? '' }));
-    if (!open || !mc) return [head];
-    const rows = [head, facetRow({ label: `All ${c.name}`, count: c.count, sel: catSel, cls: 'sub all', onclick: () => toggleIn('cat', c.key) })];
+    // One box per category; data-hue picks its colour, by its fixed place in the list.
+    const box = (...kids) => h('div', { class: `cat ${open ? 'open' : ''}`, 'data-hue': String(Math.max(meta.categories.indexOf(mc), 0) % 9) }, kids);
+    if (!open || !mc) return [box(head)];
+    const rows = [facetRow({ label: `All ${c.name}`, count: c.count, sel: catSel, cls: 'sub all', onclick: () => toggleIn('cat', c.key) })];
     // Keyword groups (e.g. Swimsuit) are dropdowns: closed at first, open when one of their rows is selected.
-    const groups = new Map(); // group name (or '' for none) -> visible subcategories, in first-seen order
+    // In the server's order: a group takes its place among the single rows, and the category's own "Other" stays last.
+    const groups = new Map(); // group name (a single row: its own key) -> visible subcategories
     for (const s of mc.subcategories) {
       const n = subCounts[s.key] ?? 0, ssel = f.sub?.includes(s.key);
       if (!(n > 0 || ssel)) continue;
-      const g = s.group || '';
-      if (!groups.has(g)) groups.set(g, []);
-      groups.get(g).push({ s, n, ssel });
+      const k = s.group || s.key;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ s, n, ssel });
     }
     const row = ({ s, n, ssel }) => facetRow({ label: s.name, count: n, sel: ssel, cls: s.group ? 'sub in-group' : 'sub', onclick: () => toggleIn('sub', s.key) });
-    let afterGroup = false;
-    for (const [g, subs] of groups) {
-      if (!g) { if (afterGroup) rows.push(h('div', { class: 'subgroup end' })); rows.push(...subs.map(row)); afterGroup = false; continue; }
+    for (const subs of groups.values()) {
+      const g = subs[0].s.group;
+      if (!g) { rows.push(row(subs[0])); continue; }
       const gk = `${c.key}/${g}`, nSelG = subs.filter((x) => x.ssel).length;
       sb.openGroups ??= new Set();
       if (nSelG && !sb.seenGroups?.has(gk)) { sb.openGroups.add(gk); (sb.seenGroups ??= new Set()).add(gk); }
@@ -492,11 +565,11 @@ function renderCats() {
       rows.push(h('div', { class: 'facet subgroup-head', role: 'button', tabindex: '0', 'aria-expanded': String(gOpen), onclick: toggle,
         onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } } },
         h('span', { class: 'caret', text: gOpen ? '▾' : '▸' }), h('span', { text: g }),
-        nSelG ? h('span', { class: 'dot', title: `${nSelG} selected` }) : null));
-      if (gOpen) rows.push(...subs.map(row));
-      afterGroup = true;
+        nSelG ? h('span', { class: 'dot', title: `${nSelG} selected` }) : null,
+        h('span', { class: 'n', text: groupCounts[gk]?.toLocaleString() ?? '' })));
+      if (gOpen) rows.push(h('div', { class: 'group-body' }, subs.map(row)));
     }
-    return rows;
+    return [box(head, h('div', { class: 'cat-body' }, rows))];
   }));
 }
 function toggleCat(key) {
@@ -568,15 +641,15 @@ function renderChips() {
     cat: (k) => meta.categories.find((c) => c.key === k)?.name,
     sub: (k) => meta.categories.flatMap((c) => c.subcategories).find((s) => s.key === k)?.name,
     avatar: (k) => meta.avatars.find((a) => a.key === k)?.name,
-    rating: (k) => RATING_NAMES[k], feat: (k) => FEATURE_NAMES[k], rawtag: (k) => '#' + k,
+    rating: (k) => RATING_NAMES[k], feat: (k) => FEATURE_NAMES[k], rawtag: (k) => '#' + k, store: (k) => STORE_NAMES[k],
   };
-  const label = { cat: 'Category', sub: 'Type', avatar: 'Avatar', tag: 'Tag', rawtag: 'Tag', bcat: 'BOOTH', rating: 'Rating', feat: 'Works with' };
+  const label = { cat: 'Category', sub: 'Type', avatar: 'Avatar', tag: 'Tag', rawtag: 'Tag', bcat: 'Listing', rating: 'Rating', feat: 'Works with', store: 'Store' };
   for (const k of LIST_KEYS) for (const v of f[k] || [])
     chips.push(h('button', { class: 'chip', title: 'Remove', onclick: () => toggleIn(k, v) }, h('b', { text: label[k] + ':' }), (name[k]?.(v)) || v, ' ×'));
   const scalar = {
     q: (v) => `${state.f.mode === 'meaning' ? 'Meaning: ' : ''}“${v}”`, similar: (v) => `Like #${v}`, shop: (v) => `Shop: ${v}`, minprice: (v) => `From ${money(+v)}`, maxprice: (v) => `Up to ${money(+v)}`,
-    minlikes: (v) => `♥ ${v}+`, within: (v) => (WITHIN.find(([k]) => k === v) || [, `Last ${v} days`])[1], after: (v) => `After ${v}`, before: (v) => `Before ${v}`, verified: () => 'Checked matches only',
-    adult: (v) => (ADULT_MODES.find(([k]) => k === v) || [, v])[1], status: (v) => (v === 'all' ? 'All statuses' : 'Delisted'),
+    minlikes: (v) => `♥ ${v}+`, within: (v) => (WITHIN.find(([k]) => k === v) || [, `Last ${v} days`])[1], after: (v) => `After ${v}`, before: (v) => `Before ${v}`, verified: () => 'Checked matches only', owned: () => 'Owned',
+    adult: (v) => (ADULT_MODES.find(([k]) => k === v) || [, v])[1], status: (v) => (v === 'all' ? 'All statuses' : 'Delisted'), ai: (v) => (v === 'only' ? 'Only AI' : 'No AI'),
   };
   for (const [k, fmt] of Object.entries(scalar)) if (f[k]) chips.push(h('button', { class: 'chip', title: 'Remove', onclick: () => (k === 'adult' ? setAdult('safe') : setFilter(k, null)) }, fmt(f[k]), ' ×'));
   if (chips.length > 1) chips.push(h('button', { class: 'chip clear', text: 'Clear all', onclick: () => { state.f = { ...(f.sort ? { sort: f.sort, seed: f.seed } : {}), ...(f.adult ? { adult: f.adult } : {}) }; showItems(true); } }));
@@ -628,27 +701,30 @@ async function openItem(index, list = state.dl?.list ?? state.items, box = state
       h('button', { class: 'btn', title: 'Next (→)', text: '→', onclick: () => openItem(index + 1) }),
       h('button', { class: 'btn close', title: 'Close (Esc)', text: '✕', onclick: closeDrawer, style: 'margin-left:auto' })),
     gallery(det.images, s.thumb),
-    h('h2', { translate: 'yes', text: s.title || `BOOTH item #${s.id}` }),
+    h('h2', { 'data-tr': '', text: s.title || `${storeName(s)} item #${s.id}` }),
     s.shop ? h('div', { class: 'shopline' },
       h('a', { href: '?view=shop&s=' + encodeURIComponent(s.shopSubdomain), text: s.shop, title: 'Shop page', onclick: (e) => { e.preventDefault(); go('shop', { s: s.shopSubdomain }); } }),
       h('a', { href: '#', class: 'muted', text: 'all items', onclick: (e) => { e.preventDefault(); setFilter('shop', s.shopSubdomain); } })) : '',
     h('div', { class: 'actions' },
-      h('a', { class: 'btn primary', href: s.url, target: '_blank', rel: 'noopener noreferrer', text: 'Open on BOOTH' }),
+      h('a', { class: 'btn primary', href: s.url, target: '_blank', rel: 'noopener noreferrer', text: `Open on ${storeName(s)}` }),
       h('button', { class: `btn ${owned ? 'on' : ''}`, text: owned ? '✓ I own this' : 'I own this', onclick: () => toggleOwned(s.id, index) }),
-      bmButton(s.id, true)),
+      bmButton(s.id, true),
+      trButton(det)),
     h('dl', {},
       h('dt', { text: 'Price' }), h('dd', {}, money(s.priceJpy),
         cheaper(s) ? h('span', { class: 'cheap', text: ` · ${cheapNote(s)}` }) : null,
-        s.priceReason ? h('div', { class: 'price-reason', text: s.priceReason }) : null),
-      h('dt', { text: 'Likes' }), h('dd', { text: s.likes.toLocaleString() }),
+        s.priceReason ? h('div', { class: 'price-reason', text: s.priceReason }) : null,
+        det.sourcePrice > 0 ? h('div', { class: 'price-reason', text: `Listed on ${storeName(s)} at ${sourceMoney(det)}` }) : null),
+      // Gumroad has no likes: its number of ratings takes their place.
+      h('dt', { text: s.store === 'gumroad' ? 'Ratings' : 'Likes' }), h('dd', { text: s.likes.toLocaleString() }),
       h('dt', { text: 'Published' }), h('dd', { text: date(s.published) }),
       h('dt', { text: 'Rating' }), h('dd', { text: (RATING_NAMES[s.rating] || 'Unrated') + (s.adult ? ' · R-18' : '') }),
-      h('dt', { text: 'BOOTH category' }), h('dd', { text: s.boothCategory || '–' }),
-      h('dt', { text: 'Status' }), h('dd', { text: s.status }),
+      h('dt', { text: 'Listing category' }), h('dd', { text: s.boothCategory || '–' }),
+      h('dt', { text: 'Status' }), h('dd', { text: statusLabel(s) }),
       s.features.length ? [h('dt', { text: 'Works with' }), h('dd', { text: s.features.map((f) => FEATURE_NAMES[f] || f).join(', ') })] : ''),
     det.variations.length > 1 ? [h('h4', { text: `${det.variations.length} variations` }),
-      h('table', { class: 'vars' }, det.variations.map((v) => h('tr', {}, h('td', { text: v.name || '–' }), h('td', { class: 'num', text: money(v.price) }))))] : '',
-    det.description ? [h('h4', { text: 'Description' }), h('div', { class: 'desc collapsed', translate: 'yes', text: det.description, onclick: (e) => e.currentTarget.classList.toggle('collapsed') })] : '',
+      h('table', { class: 'vars' }, det.variations.map((v) => h('tr', {}, h('td', { 'data-tr': '', text: v.name || '–' }), h('td', { class: 'num', text: money(v.price) }))))] : '',
+    det.description ? [h('h4', { text: 'Description' }), h('div', { class: 'desc collapsed', 'data-tr': '', text: det.description, onclick: (e) => e.currentTarget.classList.toggle('collapsed') })] : '',
     det.avatars.length ? [h('h4', { text: `Fits ${det.avatars.length} avatar${det.avatars.length > 1 ? 's' : ''}` }),
       h('div', { class: 'taglist' }, det.avatars.map((a) => h('button', { title: (a.verified ? 'Checked match' : 'Detected from the listing') + ' · open the avatar page', onclick: () => go('avatar', { slug: a.key }) },
         a.verified ? h('span', { class: 'v', text: '✓ ' }) : '', a.name)))] : '',
@@ -658,9 +734,78 @@ async function openItem(index, list = state.dl?.list ?? state.items, box = state
       h('div', { class: 'taglist' }, det.tags.map((t) => h('button', { title: t.unifiedName || '', text: t.name, onclick: () => pickTag('rawtag', t.name) })))] : '',
     state.meta.semantic ? [h('h4', {}, 'Similar items ', h('a', { href: '#', class: 'more', text: 'More like this →',
       onclick: (e) => { e.preventDefault(); moreLike(s.id); } })), h('div', { class: 'similar', id: 'similar' }, h('p', { class: 'muted', text: 'Looking…' }))] : '',
-    h('p', { class: 'checked', text: det.fetchedAt ? `Checked on BOOTH ${date(det.checkedAt || det.fetchedAt)}.`
+    h('p', { class: 'checked', text: det.fetchedAt ? `Checked on ${storeName(s)} ${date(det.checkedAt || det.fetchedAt)}.`
+      : s.store !== 'booth' ? `From ${storeName(s)}'s search results. Its page hasn't been read yet.`
       : `From the dataset snapshot of ${date(state.meta.datasetSnapshot)}. Not checked on BOOTH yet.` })));
   if (state.meta.semantic) loadSimilar(s.id, index);
+  if (store.get('translate', true)) translateDrawer(d, s.id);
+}
+
+// ---------- translation (title, description, variation names → English; the server caches each text) ----------
+const JA = /[぀-ヿ㐀-䶿一-鿿ｦ-ﾟ]/;
+const TR_MAX_TEXTS = 60, TR_MAX_CHARS = 60000; // the server's limits for one request
+/** Splits texts (as indexes) into requests the server accepts. A text too long even on its own is left out. */
+function trBatches(texts) {
+  const out = [];
+  let batch = [], chars = 0;
+  texts.forEach((t, i) => {
+    if (t.length > TR_MAX_CHARS) return;
+    if (batch.length === TR_MAX_TEXTS || chars + t.length > TR_MAX_CHARS) { out.push(batch); batch = []; chars = 0; }
+    batch.push(i);
+    chars += t.length;
+  });
+  if (batch.length) out.push(batch);
+  return out;
+}
+function hasJapanese(det) {
+  return [det.summary.title, det.description, ...det.variations.map((v) => v.name)].some((t) => t && JA.test(t));
+}
+function trButton(det) {
+  if (!hasJapanese(det)) return null;
+  const on = store.get('translate', true);
+  return h('button', { class: `btn tr ${on ? 'on' : ''}`, title: on ? 'Showing an English machine translation: click for the original text' : 'Translate the title, description and variations to English',
+    text: on ? 'Show original' : 'Translate', onclick: () => {
+      const next = !store.get('translate', true);
+      store.set('translate', next);
+      const d = $('#drawer');
+      if (next) translateDrawer(d, det.summary.id); else showOriginal(d);
+      const b = d.querySelector('.btn.tr');
+      if (b) { b.classList.toggle('on', next); b.textContent = next ? 'Show original' : 'Translate';
+        b.title = next ? 'Showing an English machine translation: click for the original text' : 'Translate the title, description and variations to English'; }
+    } });
+}
+function showOriginal(d) {
+  for (const el of d.querySelectorAll('[data-tr]')) if (el.dataset.orig != null) { el.textContent = el.dataset.orig; el.classList.remove('translated'); }
+  d.querySelector('.tr-note')?.remove();
+}
+async function translateDrawer(d, id) {
+  const els = [...d.querySelectorAll('[data-tr]')].filter((el) => JA.test(el.dataset.orig ?? el.textContent));
+  if (!els.length) return;
+  for (const el of els) el.dataset.orig ??= el.textContent;
+  const btn = d.querySelector('.btn.tr');
+  btn?.classList.add('busy');
+  const texts = els.map((el) => el.dataset.orig), done = [...texts];
+  const batches = trBatches(texts);
+  let failed = texts.length - batches.reduce((n, b) => n + b.length, 0);
+  try {
+    for (const batch of batches) {
+      const res = await api('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: batch.map((i) => texts[i]) }) });
+      batch.forEach((i, k) => { done[i] = res.texts[k]; });
+      failed += res.failed;
+    }
+  } catch (e) {
+    // A server from before translation has no such address: just leave the button out.
+    if (e.message === 'Server error 404' || e.message === 'Server error 405') btn?.remove();
+    else if (e.message !== 'auth' && e.message !== 'offline') notice('Translation failed: ' + e.message);
+    btn?.classList.remove('busy');
+    return;
+  }
+  btn?.classList.remove('busy');
+  // The user may have moved on to another item or switched back to the original meanwhile.
+  if (state.dl?.list?.[state.active]?.id !== id || !store.get('translate', true) || !els[0].isConnected) return;
+  els.forEach((el, i) => { el.textContent = done[i]; el.classList.add('translated'); });
+  d.querySelector('.tr-note')?.remove();
+  d.querySelector('.actions')?.after(h('p', { class: 'tr-note muted', text: failed ? 'Partly machine-translated (some text could not be translated).' : 'Machine-translated from Japanese.' }));
 }
 async function loadSimilar(id, index) {
   const p = viewerParams({ similar: id, size: 9 });
@@ -671,7 +816,7 @@ async function loadSimilar(id, index) {
   if (!res.items.length) { box.replaceChildren(h('p', { class: 'muted', text: 'Nothing close yet (this item has no meaning vector).' })); return; }
   box.replaceChildren(...res.items.map((it) => h('a', { href: it.url, target: '_blank', rel: 'noopener noreferrer', title: it.title || '' },
     h('div', { class: 'thumb' }, it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' })
-      : h('div', { class: 'ph', text: it.boothCategory || 'BOOTH item' })),
+      : h('div', { class: 'ph', text: it.boothCategory || `${storeName(it)} item` })),
     h('span', { text: it.title || `#${it.id}` }))));
 }
 function moreLike(id) {
@@ -756,11 +901,12 @@ function buildAvatarFilters() {
   });
   av.likes = h('select', { onchange: (e) => setAv('minlikes', e.target.value || null) },
     [['', 'Any'], ['1000', '1,000+'], ['10000', '10,000+'], ['100000', '100,000+']].map(([v, t]) => h('option', { value: v, text: t })));
+  const vpOn = (...keys) => () => keys.some((k) => !!state.vp?.[k]);
   return h('div', { hidden: true },
-    h('h3', {}, 'Avatar'), av.find, h('label', { class: 'row' }, av.mine, 'Only my avatars'),
-    h('h3', {}, 'Gender'), av.gender,
-    h('h3', {}, 'Facts'), av.checks.map((c) => c[2]),
-    h('h3', {}, 'Likes on its assets'), h('div', { class: 'row' }, av.likes),
+    sbSection({ id: 'av-avatar', title: 'Avatar', on: vpOn('q', 'mine') }, av.find, h('label', { class: 'row' }, av.mine, 'Only my avatars')),
+    sbSection({ id: 'av-gender', title: 'Gender', on: vpOn('gender') }, av.gender),
+    sbSection({ id: 'av-facts', title: 'Facts', on: vpOn(...av.checks.map((c) => c[0])) }, av.checks.map((c) => c[2])),
+    sbSection({ id: 'av-likes', title: 'Likes on its assets', on: vpOn('minlikes') }, h('div', { class: 'row' }, av.likes)),
     h('p', { class: 'hint', text: 'Facts are read from each avatar\'s BOOTH listing and may be incomplete until its page has been checked.' }));
 }
 function syncAvatarFilters() {
@@ -770,6 +916,7 @@ function syncAvatarFilters() {
   av.gender.replaceChildren(...GENDERS.map(([v, t]) => facetRow({ label: t, sel: (vp.gender || '') === v, onclick: () => setAv('gender', v || null) })));
   for (const [k, cb] of av.checks) cb.checked = vp[k] === '1';
   av.likes.value = vp.minlikes || '';
+  syncSections();
 }
 function avatarCard(a) {
   const b = a.base;
@@ -844,7 +991,7 @@ function shopRow(s) {
   const hidden = isHiddenShop(s.subdomain);
   const row = h('div', { class: `shoprow ${hidden ? 'is-hidden' : ''}` },
     link(s.name, 'shop', { s: s.subdomain }, 'name'),
-    h('span', { class: 'muted sub', text: s.subdomain }),
+    h('span', { class: 'muted sub', text: s.subdomain.includes(':') ? shopSite(s.subdomain).label : s.subdomain }),
     h('span', { class: 'num', text: `${s.items.toLocaleString()} items` }),
     h('span', { class: 'num muted', text: `♥ ${s.likes.toLocaleString()}` }),
     h('span', { class: 'num muted', text: s.newest ? `newest ${fmtDate(s.newest)}` : '' }),
@@ -897,19 +1044,19 @@ async function renderShopPage() {
   let d;
   try { d = await api(`/api/shop/${enc(sub)}?` + viewerParams()); } catch (e) { if (req === state.pageReq) box.replaceChildren(pageError(e, 'shop')); return; }
   if (req !== state.pageReq) return;
-  const s = d.shop, hidden = isHiddenShop(s.subdomain), shopUrl = `https://${s.subdomain}.booth.pm/`;
+  const s = d.shop, hidden = isHiddenShop(s.subdomain), site = shopSite(s.subdomain), shopUrl = site.url;
   document.title = `${s.name} · Hapsplorer`;
   box.replaceChildren(
     backLink('Shops', () => go('shops', state.shopsVp || {})),
     h('section', { class: 'profile shop' },
       h('div', { class: 'pinfo' },
         h('h1', { text: s.name }),
-        h('a', { class: 'muted', href: shopUrl, target: '_blank', rel: 'noopener noreferrer', text: `${s.subdomain}.booth.pm` }),
+        h('a', { class: 'muted', href: shopUrl, target: '_blank', rel: 'noopener noreferrer', text: site.label }),
         h('div', { class: 'stats' }, stat(s.items, 'items'), stat(s.likes, 'likes'), stat(fmtDate(s.newest), 'newest item')),
         hidden ? h('p', { class: 'warnings', text: 'You hid this shop: its items don\'t show in your searches.' }) : null,
         h('div', { class: 'actions' },
           h('a', { class: 'btn primary', href: '?' + toParams({ shop: s.subdomain }), text: `Browse ${d.shown.toLocaleString()} items →`, onclick: (e) => { e.preventDefault(); browse({ shop: s.subdomain }); } }),
-          h('a', { class: 'btn', href: shopUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open shop on BOOTH' }),
+          h('a', { class: 'btn', href: shopUrl, target: '_blank', rel: 'noopener noreferrer', text: `Open shop on ${site.store}` }),
           shopMarkButton(s),
           h('button', { class: 'btn', text: hidden ? 'Unhide shop' : 'Hide shop', title: 'Hidden shops are left out of your searches (this browser only)', onclick: () => toggleHiddenShop(s.subdomain, s.name) })))),
     d.avatars.length ? h('section', { class: 'psec' }, h('h3', { text: `Avatars by ${s.name}` }), h('div', { class: 'grid' }, d.avatars.map(avatarCard))) : '',
@@ -1237,7 +1384,9 @@ $('#myAvatarsBtn').addEventListener('click', () => {
 });
 $('#views').addEventListener('click', (e) => {
   const v = e.target.closest('button')?.dataset.view;
-  if (v === 'items') go('items');
+  // Items and Owned share the grid: Owned starts from all your items, Items drops the owned filter again.
+  if (v === 'items') { delete state.f.owned; go('items'); }
+  else if (v === 'owned') browse({ owned: '1' });
   else if (v === 'avatars') go('avatars', state.avVp || {});
   else if (v === 'shops') go('shops', state.shopsVp || {});
   else if (v === 'bookmarks' || v === 'tiers') go(v);
