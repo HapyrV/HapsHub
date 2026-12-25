@@ -127,6 +127,7 @@
         [T + 'FlareType']: s => { const n = Math.min(8, Math.floor(s * 9)); return ['Star', 'Lens ghosts', 'Type 3', 'Type 4', 'Type 5', 'Type 6', 'Warm streak', 'Red/blue shift', 'Prism edge'][n]; },
         [T + 'Look']: pick(['None', 'Warm', 'Cool', 'Vivid', 'Faded', 'Near black and white']), [T + 'LightLeakShape']: s => { const n = Math.min(5, Math.floor(s * 6)); return `Shape ${n + 1}, from ${n * 60}°`; },
         [T + 'Vignette']: s => signed((s - 0.5) * 180, 0) + ' % at the corners',
+        [T + 'MixRangeView']: v => ['Off', 'Set 1', 'Set 2', 'Set 3'][v],
         [T + 'Aspect']: v => ['16:9', '1:1', '4:3', '3:2', '7:5', '21:9', '65:24', '5:4', '16:10', '1.85:1', '2:1', '2.39:1', '3:1', '32:9', '√2:1'][v],
         [T + 'FinderDisplay']: v => ['Off', 'Settings (in the photo)', '2', '3', 'Graph (not in the photo)'][v],
         // ShadowField
@@ -149,6 +150,13 @@
         'VirtualLens2 Aperture': (s, g) => { const a = at(g, 'VirtualLens2 Aperture Min', 0) || 1, b = at(g, 'VirtualLens2 Aperture Max', 0) || 22; return s === 0 ? 'No blur' : 'f/' + num(b * Math.pow(a / b, s), 1); },
         'VirtualLens2 Distance': s => s === 0 ? 'Auto' : metres(Math.exp(lerp(-0.6931, 3.689, s))),
         'VirtualLens2 Exposure': (s, g) => ev(at(g, 'VirtualLens2 Exposure Range', 0) || 3)(s),
+        'VirtualLens2 PositionControl': v => ['Nothing', 'Pickup', 'Reposition'][v], 'VirtualLens2 PositionMode': v => ['In your hand', 'Dropped', 'Repositioned', 'Drone'][v],
+        'VirtualLens2 AutoLeveler': v => ['Off', 'Horizontal', 'Vertical', 'Auto snap'][v], 'VirtualLens2 Stabilizer': v => ['Off', 'Weak', 'Medium', 'Strong'][v],
+        'VirtualLens2 RepositionScale': v => ['×1', '×3', '×10', '×30'][v], 'VirtualLens2 AFMode': v => ['Point', 'Face', 'Selfie'][v],
+        'VirtualLens2 TrackingSpeed': v => ['Immediate', 'Fast', 'Medium', 'Slow'][v], 'VirtualLens2 AFSpeed': v => ['Immediate', 'Fast', 'Medium', 'Slow'][v],
+        'VirtualLens2 Grid': v => ['None', '3×3', '3×3 + diagonals', '6×4', 'Custom 1', 'Custom 2', 'Custom 3', 'Custom 4'][v], 'VirtualLens2 Peaking': v => ['Off', 'With manual focus', 'Always'][v],
+        'VirtualLens2 FarPlane': v => ['×1', '×10', '×100'][v], 'VirtualLens2 DepthCleaner': v => ['Off', 'Nearest', 'Farthest'][v],
+        'VirtualLens2 Resolution Y': (v, g) => `${at(g, 'VirtualLens2 Resolution X', 0) || '?'} × ${v}`,
         // Integral
         Integral_Zoom: s => mm(integralFocal(s)),
         Integral_Aperture: (s, g) => { const a = steps([[0, 0], [0.25, 0.01], [0.5, 0.025], [0.6, 0.05], [0.75, 0.3], [0.9, 2], [1, 10]], s); return a <= 0 ? 'No blur' : 'f/' + num(integralFocal(at(g, 'Integral_Zoom', 0.2)) / 1000 / (2 * a), 2); },
@@ -196,17 +204,17 @@
         { id: 'cloak', name: 'Photo Cloak', color: '#86A2BD', match: /^PhotoCloak\// },
         { id: 'avatar', name: 'Outfit and avatar', color: '#F383BB', match: /^__MA\/AutoParam\/|^EyeHeightAsMeters$/ },
         { id: 'pose', name: 'Pose and movement', color: '#6BC670', match: /^(Go\/|APS_|VRCEmote$)/, quiet: true },
-        { id: 'face', name: 'Face', color: '#F59145', match: /^(EM_|CN_|FT(On|Off|Effects)$|EyeDilationEnable|VisemesEnable|EyeTrackingActive|LipTrackingActive|FacialExpressionsDisabled)/, quiet: true },
+        { id: 'face', name: 'Face', color: '#F59145', match: /^(EM_|CN_|SYNC_(EM|CN)_|FT(On|Off|Effects)$|EyeDilationEnable|VisemesEnable|EyeTrackingActive|LipTrackingActive|FacialExpressionsDisabled)/, quiet: true },
         { id: 'voice', name: 'Voice', color: '#64B4FF', match: /^Voice(Constraint|Muffler)/, quiet: true },
         { id: 'other', name: 'Other', color: '#7491AE', match: /./, quiet: true },
     ];
 
     // Values that say nothing about the picture. They stay in the photo, are counted in the view, and are listed in the report.
     const HIDDEN = [
-        [/^VRCL_Custom\/Preset/, 'a stored VRCLens preset'], [/^(VRCLFeatureToggle|VirtualLens2 Control)$/, 'a button press; what it changed is shown instead'],
-        [/^(VRCLInterrupt|VRCLInt_IsLocal|VF[ \d]|SYNC_|LightLimitChanger\/System\/|VirtualLens2 (Version|TouchOverride|ExistPin|LoadPin|StorePin|ExternalPose|Zoom M|Aperture M|Exposure Range|Resolution|QuickSelfieTrigger)|CamGripHand|Integral_Lens|FishEye_(AutoData|setPrsetIcon|HeadMove|RightHand|ScreenHand))/, 'inner workings'],
+        [/^VRCL_Custom\/Preset/, 'a stored VRCLens preset'], [/^(VRCLFeatureToggle|VRCLT_DirectStream|VirtualLens2 Control|FishEye_Preset|CN_EMOTE_PRELOCK_ENABLE)$/, 'a button press; what it changed is shown instead'],
+        [/^(VRCLInterrupt|VRCLInt_IsLocal|VF[ _\d]|SYNC_(?!EM_EMOTE$|CN_)|LightLimitChanger\/System\/|VirtualLens2 (Version|TouchOverride|ExistPin|LoadPin|StorePin|ExternalPose|Zoom M|Aperture M|Exposure Range|Resolution X|QuickSelfieTrigger)|CamGripHand|VRCBreeze\/Disable\/|VRCL_Custom\/DollySpeedActive|VoiceMuffler\/(Viseme|Voice)Copy|VoiceMuffler\/MuffleToggle|Integral_Lens|FishEye_(AutoData|OuterCheck|CenterCheak|FocusCheak|setPrsetIcon|HeadMove|RightHand|ScreenHand))/, 'inner workings'],
         [/^(VRCFaceBlend[HV]|VRCLFloat[XY]|VRCLDroneV|VRCL_Custom\/Dolly(Move|Scrub|Stop|ToPin|Play)|VRCL_Custom\/(DropNext|TeleNext|TelePin|ClearPins|CGReset)|VirtualLens2 [XY]$|Integral_Drone(Right|Left|$|Horizontal)|FishEye_Drone(Ctrl_|Mode|Horizontal|Vertical|_AimCenterReset|$)|FishEye_Reset|Go\/Puppet[XY])/, 'a stick or button, only alive while it is held'],
-        [/^(ShF_(\w*Reset|ParamClear|EditAreaRadius)|VRCBreeze\/Reset|Ochikage\/SetShadowtDir|TETE_SoftFocus_FocusEditing|APS_ControlMode|FT(On|Off)$|Integral_Pin\d_)/, 'a stick or button, only alive while it is held'],
+        [/^(ShF_(\w*Reset|ParamClear|EditAreaRadius)|VRCBreeze\/Reset|Ochikage\/SetShadowtDir|TETE_SoftFocus_(FocusEditing|Reset$)|APS_ControlMode|FT(On|Off)$|Integral_Pin\d_)/, 'a stick or button, only alive while it is held'],
         [/^(FT\/|v2\/|OGB\/|OSC|\/avatar\/|TCP\/|VRCFT)/, 'face tracking or another live signal'],
         [/^(Is(Local|AnimatorEnabled|OnFriendsList)|PreviewMode|Viseme|Voice|Gesture(Left|Right)(Weight)?|Angular[XYZY]|Velocity(X|Y|Z|Magnitude)|Upright|Grounded|Seated|AFK|TrackingType|VRMode|MuteSelf|InStation|Earmuffs|AvatarVersion|Scale(Modified|Factor|FactorInverse)|EyeHeightAsPercent)$/, "VRChat's own"],
     ];
@@ -240,6 +248,15 @@
     const raw = v => v === true ? 1 : v === false ? 0 : v;
     const tidy = name => name.replace(/^__MA\/AutoParam\//, '').replace(/\$[0-9a-f]+$/, '').replace(/^[A-Za-z]+\d?[ _]Custom\//, '').replace(/^(VRCL(Int|S|T)?_?|VRCL_Custom\/|ShF_|TETE_SoftFocus_|Integral_|FishEye_|VirtualLens2 |VRCPOS\/|VRCBreeze\/|Ochikage\/|PhotoCloak\/|Go\/|APS_|EM_|CN_)/, '')
         .replace(/[_/]+/g, ' ').replace(/([a-z\d])([A-Z])/g, '$1 $2').trim() || name;
+    // VRChat reports a space in a name as an underscore, so "VirtualLens2 Zoom" arrives as "VirtualLens2_Zoom".
+    let aliases = null, aliasesOf = null;
+    const canon = name => {
+        const params = catalog().params;
+        if (aliasesOf !== params) { aliasesOf = params; aliases = new Map(Object.keys(params).filter(n => n.includes(' ')).map(n => [n.replace(/ /g, '_'), n])); }
+        return aliases.get(name) || (name.startsWith('VirtualLens2_') ? name.replace(/_/g, ' ') : name);
+    };
+    const canonAll = values => Object.fromEntries(Object.entries(values || {}).map(([k, v]) => [canon(k), v]));
+    const groupOf = name => GROUPS.find(g => g.match.test(name)).id;
     const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 0.0015 : a === b;
 
     function unitOf(name) {
@@ -263,7 +280,7 @@
 
     /** The photo's entry as groups of rows, ready to draw. Nothing is dropped quietly: `hidden` counts what isn't listed. */
     function view(data) {
-        const values = data.values || {}, states = {}, known = data.known || {}, params = catalog().params;
+        const values = canonAll(data.values), states = {}, known = { ...data.known, defaults: canonAll((data.known || {}).defaults) }, params = catalog().params;
         for (const [k, v] of Object.entries(data.states || {})) states[k] = Array.isArray(v) ? v : [v];
         const get = name => values[name] === undefined ? undefined : raw(values[name]);
         const defaultOf = name => params[name] && params[name].def !== undefined ? params[name].def : (known.defaults || {})[name];
@@ -303,11 +320,16 @@
                 groups[i].changed = groups[i].changed.filter(keep);
                 if (!by.on) groups[i].on = groups[i].changed.length > 0;
             }
-            for (const list of ['changed', 'same', 'idle']) groups[i][list].sort((a, b) => (a.order ?? -1) - (b.order ?? -1));
+            // In the order of the menu, but each part of it in one piece, and what belongs to no part first.
+            for (const list of ['changed', 'same', 'idle']) {
+                const rows = groups[i][list], first = {};
+                for (const r of rows) first[r.section] = r.section ? Math.min(first[r.section] ?? Infinity, r.order ?? -1) : -2;
+                rows.sort((a, b) => first[a.section] - first[b.section] || (a.section < b.section ? -1 : a.section > b.section ? 1 : 0) || (a.order ?? -1) - (b.order ?? -1));
+            }
         });
         const present = groups.filter(g => seen.has(g.id));
         const using = present.filter(g => g.on && !g.quiet);
-        return { avatar: data.avatar || {}, taken: data.taken || '', read: data.read || 'none', used: using.map(g => ({ id: g.id, name: g.name, color: g.color })), groups: using.concat(present.filter(g => g.on && g.quiet), present.filter(g => !g.on)), hidden };
+        return { avatar: data.avatar || {}, taken: data.taken || '', read: data.read || 'none', missing: (known.missing || []).map(canon).filter(n => values[n] === undefined).map(n => (params[n] || {}).label ? `${GROUPS.find(g => g.match.test(n)).name}: ${params[n].label}` : tidy(n)), used: using.map(g => ({ id: g.id, name: g.name, color: g.color })), groups: using.concat(present.filter(g => g.on && g.quiet), present.filter(g => !g.on)), hidden };
     }
 
     // ---- Drawing ----
@@ -333,6 +355,7 @@
         const off = v.groups.filter(g => !g.on), on = v.groups.filter(g => g.on), count = Object.values(v.hidden).reduce((a, b) => a + b, 0);
         return `<div class="ps-panel">`
             + (v.read === 'partial' ? `<p class="ps-note">${e(t('hub.photo_settings.partial', 'HapsHub only heard part of the settings, so some may be missing.'))}</p>` : '')
+            + (v.missing.length ? `<p class="ps-note ps-warn" title="${e(v.missing.join('\n'))}">${e(fill(t('hub.photo_settings.missing', 'VRChat did not send {count} settings this avatar has: {names}'), { count: v.missing.length, names: v.missing.slice(0, 3).join(', ') + (v.missing.length > 3 ? '…' : '') }))}</p>` : '')
             + `<div class="ps-used">${v.used.map(g => `<span style="--ps:${g.color}">${e(g.name)}</span>`).join('') || `<em>${e(t('hub.photo_settings.nothing_used', 'No gimmicks were on'))}</em>`}</div>`
             + on.map(card).join('')
             + (off.length ? `<details class="ps-fold ps-unused"><summary>${e(fill(t('hub.photo_settings.unused', 'Not used: {names}'), { names: off.map(g => g.name).join(', ') }))}</summary>${off.map(card).join('')}</details>` : '')
@@ -340,7 +363,7 @@
             + `</div>`;
     }
 
-    const api = { view, render, format, unitOf, hiddenWhy, GROUPS, STATES, UNITS, SWITCHES, AMOUNTS };
+    const api = { view, render, format, unitOf, hiddenWhy, groupOf, canon, tidy, curve, CURVES, GROUPS, STATES, UNITS, SWITCHES, AMOUNTS };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.PhotoSettings = api;
 })(typeof window !== 'undefined' ? window : globalThis);
