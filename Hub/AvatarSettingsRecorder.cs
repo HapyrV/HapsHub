@@ -32,7 +32,8 @@ public sealed class AvatarSettingsRecorder
         public DateTime? FullAt;
         public bool NeedsRead = true;
         public readonly Dictionary<string, object> Values = new();
-        public readonly Dictionary<string, DateTime> ChangedAt = new();
+        /// <summary>When VRChat last said what a value is, whether it had changed or not.</summary>
+        public readonly Dictionary<string, DateTime> SeenAt = new();
         public readonly List<(DateTime At, string Name, object? Old)> Changes = new();
         public AvatarStateTracker? Tracker;
     }
@@ -102,11 +103,16 @@ public sealed class AvatarSettingsRecorder
             var session = Current(avatarId, at);
             foreach (var (name, value) in live)
             {
-                if (session.ChangedAt.TryGetValue(name, out var changed) && changed >= asked) continue;
+                var seen = session.SeenAt.TryGetValue(name, out var last) ? last : (DateTime?)null;
+                if (seen >= asked) continue;
                 // A value nobody announced was already there: an old photo must see it too, so it isn't a change.
                 if (!session.Values.TryGetValue(name, out var old)) session.Values[name] = value;
-                else if (!Same(old, value)) Apply(session, name, value, at);
+                // One that changed without a word did so at some point since it was last seen. Each moment in between gets
+                // the value seen closest to it, so the photo this read is for gets the new one. Not seen since the avatar
+                // loaded: it has been like this since then.
+                else if (!Same(old, value)) Apply(session, name, value, seen is { } from ? from + (asked - from) / 2 : session.Start);
                 session.Tracker?.Set(name, Number(value), at);
+                session.SeenAt[name] = asked;
             }
             session.FullAt ??= at;
             session.NeedsRead = false;
@@ -135,11 +141,14 @@ public sealed class AvatarSettingsRecorder
 
     private static void Apply(Session session, string name, object value, DateTime at)
     {
-        session.ChangedAt[name] = at;
+        session.SeenAt[name] = at;
         session.Values.TryGetValue(name, out var old);
         if (old != null && Same(old, value)) return;
         session.Values[name] = value;
-        session.Changes.Add((at, name, old));
+        // Nearly always the last one. Only a change that was found out later belongs further back.
+        var place = session.Changes.Count;
+        while (place > 0 && session.Changes[place - 1].At > at) place--;
+        session.Changes.Insert(place, (at, name, old));
         // Face tracking sends hundreds of values a second, so old ones go in batches.
         if (session.Changes.Count > 20000 || (session.Changes.Count & 1023) == 0) session.Changes.RemoveAll(c => at - c.At > Keep);
         session.Tracker?.Set(name, Number(value), at);

@@ -73,6 +73,8 @@ public partial class AppShell
         {
             var asked = DateTime.Now;
             if (await osc.ReadLiveAsync(TimeSpan.FromSeconds(3)) is not { Values.Count: > 0 } live) return;
+            // A change made during the read may be in the answer before its own message is here. That message knows the time.
+            await Task.Delay(200);
             var (worn, since) = _avatarSettings.Worn;
             // Just after a change VRChat may still list the avatar before it. The next round reads it again.
             if (live.AvatarId.Length > 0 && worn.Length > 0 && live.AvatarId != worn && asked - since < TimeSpan.FromSeconds(15)) return;

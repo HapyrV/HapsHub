@@ -1164,7 +1164,7 @@ await Check("avatar settings: a photo gets the values from when it was taken, no
     // A value VRChat reported after it was asked for all of them wins over the answer.
     recorder.Set("Zoom", 0.1f, t.AddSeconds(20));
     recorder.Sync("avtr_a", new Dictionary<string, object> { ["Zoom"] = 0.9f, ["On"] = false }, t.AddSeconds(19.9), t.AddSeconds(20.1));
-    Assert(recorder.At(t.AddSeconds(21))!.Values["Zoom"].Equals(0.1f) && recorder.At(t.AddSeconds(21))!.Values["On"].Equals(false) && recorder.At(t.AddSeconds(20))!.Values["On"].Equals(true), "late answer");
+    Assert(recorder.At(t.AddSeconds(21))!.Values["Zoom"].Equals(0.1f) && recorder.At(t.AddSeconds(21))!.Values["On"].Equals(false) && recorder.At(t.AddSeconds(20))!.Values["On"].Equals(false) && recorder.At(t.AddSeconds(8))!.Values["On"].Equals(true), "late answer");
     recorder.AvatarChanged("avtr_b", t.AddSeconds(30));
     recorder.Set("Zoom", 0.5f, t.AddSeconds(31));
     Assert(recorder.At(taken)!.Values["Zoom"].Equals(0.7f) && recorder.At(t.AddSeconds(32))! is { AvatarId: "avtr_b", Read: "partial" } later && later.Values.Count == 1, "avatar change");
@@ -1174,6 +1174,34 @@ await Check("avatar settings: a photo gets the values from when it was taken, no
     late.Set("VRCLFeatureToggle", 0, t);
     late.Sync("avtr_c", new Dictionary<string, object> { ["VRCLFeatureToggle"] = 0 }, t, t.AddSeconds(1));
     Assert(late.At(t.AddSeconds(5))!.States["vrclens.stabilizer"].Count == 3, "joined late but sounds sure");
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: a value VRChat changed without saying so gets into the photo that finds it", () =>
+{
+    var t = new DateTime(2026, 12, 25, 19, 53, 30);
+    var recorder = new AvatarSettingsRecorder(_ => new AvatarStateTracker(AvatarStateRules.Shipped));
+    void Read(double asked, float vibrance, float hue) => recorder.Sync("avtr_a",
+        new Dictionary<string, object> { ["Vibrance"] = vibrance, ["Hue"] = hue }, t.AddSeconds(asked), t.AddSeconds(asked + 0.3));
+    object At(double time, string name) => recorder.At(t.AddSeconds(time))!.Values[name];
+
+    // Read too early after putting the avatar on; the saved values come in later, unannounced. Photo at 29, its read at 31.
+    recorder.AvatarChanged("avtr_a", t);
+    Read(1, 0f, 0f);
+    recorder.Set("Hue", 0.4f, t.AddSeconds(20));
+    recorder.Set("Hue", 0.6f, t.AddSeconds(30));
+    Read(31, 0.8f, 0.6f);
+    Assert(At(29, "Vibrance").Equals(0.8f), "the photo kept the value from before the silent change");
+    Assert(At(29, "Hue").Equals(0.4f) && At(10, "Hue").Equals(0f) && At(30.5, "Hue").Equals(0.6f), "announced changes keep their own time");
+    Assert(At(2, "Vibrance").Equals(0f), "right after the read that saw the old value");
+    // A photo from before a read that still saw the old value has the old value, even when its own read is later.
+    Read(60, 0.8f, 0.6f);
+    Read(63, 0.1f, 0.6f);
+    Assert(At(59, "Vibrance").Equals(0.8f) && At(62.5, "Vibrance").Equals(0.1f), "two photos in a row");
+    // A new world: values that start over there do so when it loads, not when they are first read.
+    recorder.WorldChanged(t.AddSeconds(100));
+    Read(110, 0f, 0.6f);
+    Assert(At(101, "Vibrance").Equals(0f) && At(99, "Vibrance").Equals(0.1f) && At(101, "Hue").Equals(0.6f), "new world");
     return Task.CompletedTask;
 });
 
