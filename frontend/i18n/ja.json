@@ -4971,5 +4971,7 @@
   "hub.photo_settings.nothing_used": "オンのギミックはありませんでした",
   "hub.photo_settings.unused": "未使用: {names}",
   "hub.photo_settings.hidden": "技術的な値 {count} 件は写真に保存されていますが、ここには表示していません。",
-  "hub.set.hub.photo-metadata.settings": "アバターのカメラとギミックの設定も書き込む（VRChatでOSCをオンにする必要があります）"
+  "hub.set.hub.photo-metadata.settings": "アバターのカメラとギミックの設定も書き込む（VRChatでOSCをオンにする必要があります）",
+  "hub.photo_settings.no_default": "初期値が不明: {count} 件",
+  "hub.photo_settings.unlisted": "VRChatが一覧に出せないため不明: {names}"
 }

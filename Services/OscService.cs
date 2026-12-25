@@ -727,14 +727,15 @@ namespace VRCNext
             return null;
         }
 
-        private static void WalkOscQueryParams(OSCQueryNode node, Action<string, object, string> onParam, Action<string> onAvatar)
+        internal static void WalkOscQueryParams(OSCQueryNode node, Action<string, object, string> onParam, Action<string> onAvatar)
         {
             if (node.Contents == null) return;
             foreach (var child in node.Contents.Values)
             {
                 if (child == null) continue;
                 var path = child.FullPath ?? "";
-                if (!string.IsNullOrEmpty(child.OscType)
+                // A name that is also a folder (Go/Dash next to Go/Dash/Right) comes without its value. That is "not known", not "off".
+                if (!string.IsNullOrEmpty(child.OscType) && child.Value is { Length: > 0 } given && given[0] != null
                     && path.StartsWith("/avatar/parameters/", StringComparison.Ordinal))
                 {
                     var name = path.Substring("/avatar/parameters/".Length);

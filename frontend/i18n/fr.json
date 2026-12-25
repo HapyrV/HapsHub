@@ -4971,5 +4971,7 @@
   "hub.photo_settings.nothing_used": "Aucun gimmick n'était activé",
   "hub.photo_settings.unused": "Non utilisés : {names}",
   "hub.photo_settings.hidden": "{count} valeurs techniques sont gardées dans la photo sans être affichées.",
-  "hub.set.hub.photo-metadata.settings": "Enregistrer aussi les réglages de caméra et de gimmicks de votre avatar (OSC doit être activé dans VRChat)"
+  "hub.set.hub.photo-metadata.settings": "Enregistrer aussi les réglages de caméra et de gimmicks de votre avatar (OSC doit être activé dans VRChat)",
+  "hub.photo_settings.no_default": "{count} sans valeur par défaut connue",
+  "hub.photo_settings.unlisted": "Inconnu, car VRChat ne peut pas le lister : {names}"
 }

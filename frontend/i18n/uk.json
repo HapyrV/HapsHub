@@ -4977,5 +4977,7 @@
   "hub.photo_settings.nothing_used": "Жоден гімік не був увімкнений",
   "hub.photo_settings.unused": "Не використовувалися: {names}",
   "hub.photo_settings.hidden": "Технічні значення ({count}) зберігаються у фото, але тут не показані.",
-  "hub.set.hub.photo-metadata.settings": "Також записувати налаштування камери та гіміків аватара (у VRChat має бути ввімкнений OSC)"
+  "hub.set.hub.photo-metadata.settings": "Також записувати налаштування камери та гіміків аватара (у VRChat має бути ввімкнений OSC)",
+  "hub.photo_settings.no_default": "типове значення невідоме: {count}",
+  "hub.photo_settings.unlisted": "Невідомо, бо VRChat не може це перелічити: {names}"
 }

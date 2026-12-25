@@ -35,6 +35,19 @@ eq(shf(true).used.map(g => g.id), ['shadowfield']); eq(shf(true).groups[0].chang
 eq(shf(false).used, []); eq(PS.view({ read: 'full', values: {}, states: { 'vrclens.camera': ['on', 'paused'] } }).groups[0].changed[0].text, 'Unknown (On or Paused)');
 eq(PS.render({ read: 'full', values: { '<img>': 1 } }).includes('<img>'), false);
 eq(PS.view({ read: 'full', values: { VirtualLens2_Zoom: 0 }, known: { missing: ['VirtualLens2 Zoom', 'ShF_Shadow'] } }).missing.length, 1);
+// A name that is also a folder is left out of VRChat's list: said once, and not as something that went wrong.
+const dash = PS.view({ read: 'full', values: { 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash', 'ShF_Shadow'] } });
+eq(dash.missing.length, 1); eq(dash.unlisted.length, 1); assert.match(dash.unlisted[0], /^Pose and movement: .*Dash/); checks++;
+eq(PS.view({ read: 'full', values: { 'Go/DashDistance': 0 }, known: { missing: ['Go/Dash'] } }).unlisted, []);
+eq(PS.view({ read: 'full', values: { 'Go/Dash': true, 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash'] } }).unlisted, []);
+const dashHtml = PS.render({ read: 'full', values: { 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash'] } }); eq([dashHtml.includes('ps-warn'), dashHtml.split('cannot list it').length], [false, 2]);
+
+// What VRChat lists from inside the animator is no setting, and a value whose default nobody knows is not "at default".
+for (const name of ['bHapticsOSC_Vest_Front_20', 'sippoGrab_IsPosed', 'ShF_PBSize_Stretch', 'CNST_TOUCH_EMOTE_LOCK_TRIGGER_L', 'TrackingTypeProxy', 'VRModeProxy', 'FaceEmo_Hai_ConstantZero', '_Driver_5_Stale', 'UserFaceTracking', 'UserEyeTracking']) assert.ok(PS.hiddenWhy(name), name), checks++;
+const loose = PS.view({ read: 'full', values: { Mirror_Toggle: true, 'Go/Jump': false } });
+eq(loose.groups.map(g => [g.id, g.changed.length, g.same.length, g.unsure.map(r => r.name)]).sort(), [['other', 0, 0, ['Mirror_Toggle']], ['pose', 0, 0, ['Go/Jump']]]);
+const looseHtml = PS.render({ read: 'full', values: { Mirror_Toggle: true } }); eq([looseHtml.includes('1 with no known default'), looseHtml.includes('at default')], [true, false]);
+for (const name of Object.keys(params)) { assert.equal(PS.hiddenWhy(name), null, name); checks++; }
 for (const name of Object.keys(params)) for (const v of [0, 0.5, 1]) { const x = PS.format(name, v, n => params[n]?.def, {}); assert.ok(typeof x.text === 'string' && !/NaN|undefined|null/.test(x.text + (x.note || '')), `${name} at ${v}: ${x.text}`); checks++; }
 
 for (const file of process.argv.slice(2)) {
@@ -43,9 +56,9 @@ for (const file of process.argv.slice(2)) {
     const v = PS.view({ read: 'full', values, known: { expect: [] } });
     const changed = v.groups.flatMap(g => g.changed.concat(g.idle)).filter(r => !r.name.startsWith('__MA/') && !/^VRCLInt_(DroneSpeed|TrackSmooth)$/.test(r.name)); // VRCLens fills those two in when its camera first runs; the export has them before that.
     eq(changed.map(r => `${r.name}: ${r.text}, default ${r.def}`), [], `${a.avatar} at rest`);
-    const listed = v.groups.reduce((n, g) => n + g.changed.length + g.same.length + g.idle.length, 0), hidden = Object.values(v.hidden).reduce((x, y) => x + y, 0);
+    const listed = v.groups.reduce((n, g) => n + g.changed.length + g.same.length + g.idle.length + g.unsure.length, 0), hidden = Object.values(v.hidden).reduce((x, y) => x + y, 0);
     eq(listed + hidden, a.parameters.length, `${a.avatar}: every value is listed or counted`);
-    eq(v.groups.find(g => g.id === 'other')?.same.map(r => r.name) ?? [], [], `${a.avatar}: nothing in Other`);
+    eq(v.groups.flatMap(g => g.unsure.concat(g.id === 'other' ? g.same : [])).filter(r => !r.name.startsWith('__MA/')).map(r => r.name), [], `${a.avatar}: nothing in Other`);
     console.log(`${a.avatar}: ${listed} listed, ${hidden} counted as technical`, JSON.stringify(v.hidden));
 }
 console.log(`${checks} checks passed`);

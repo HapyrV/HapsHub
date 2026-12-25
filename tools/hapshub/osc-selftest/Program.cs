@@ -1,4 +1,4 @@
-// Runs HapsHub's OSC side against a stand-in for VRChat that finds apps the way VRChat does. Don't run it while VRChat is open.
+// Runs HapsHub's OSC side against a stand-in for VRChat that finds apps the way VRChat does. While VRChat is open only the reading of its list is checked.
 //   dotnet run --project tools/hapshub/osc-selftest
 using System.Net;
 using System.Net.Sockets;
@@ -7,10 +7,20 @@ using HapsHub.Core;
 using VRC.OSCQuery;
 using VRCNext;
 
-if (System.Diagnostics.Process.GetProcessesByName("VRChat").Length > 0) { Console.WriteLine("VRChat is open. Close it first."); return 2; }
 var failed = 0;
 void Check(string name, bool ok) { Console.WriteLine($"{(ok ? "ok   " : "FAIL ")} {name}"); if (!ok) failed++; }
 async Task<bool> Until(Func<bool> done, double seconds) { var end = DateTime.Now.AddSeconds(seconds); while (DateTime.Now < end) { if (done()) return true; await Task.Delay(50); } return done(); }
+
+// VRChat's list, with a value that lost its place to a folder of the same name: with a type but no value, and with neither.
+var listed = new Dictionary<string, object>();
+OscService.WalkOscQueryParams(OSCQueryRootNode.FromString("""
+    {"FULL_PATH":"/","CONTENTS":{"avatar":{"FULL_PATH":"/avatar","CONTENTS":{"parameters":{"FULL_PATH":"/avatar/parameters","CONTENTS":{
+        "On":{"FULL_PATH":"/avatar/parameters/On","ACCESS":3,"TYPE":"T","VALUE":[false]},
+        "Fly":{"FULL_PATH":"/avatar/parameters/Fly","CONTENTS":{"Speed":{"FULL_PATH":"/avatar/parameters/Fly/Speed","ACCESS":3,"TYPE":"f","VALUE":[0.5]}}},
+        "Dash":{"FULL_PATH":"/avatar/parameters/Dash","ACCESS":3,"TYPE":"T","CONTENTS":{"Right":{"FULL_PATH":"/avatar/parameters/Dash/Right","ACCESS":3,"TYPE":"i","VALUE":[2]}}}}}}}}}
+    """)!, (name, value, _) => listed[name] = value, _ => { });
+Check($"a value VRChat lists without saying what it is stays unknown ({string.Join(", ", listed.Keys)})", listed.Count == 3 && listed["On"].Equals(false) && listed["Fly/Speed"].Equals(0.5f) && listed["Dash/Right"].Equals(2));
+if (System.Diagnostics.Process.GetProcessesByName("VRChat").Length > 0) { Console.WriteLine("VRChat is open, so the rest was not run. Close it for the full test."); return failed == 0 ? 2 : 1; }
 
 using var game = new OSCQueryServiceBuilder().WithServiceName("VRChat-Client-SELFTEST").WithHostIP(IPAddress.Loopback).WithTcpPort(Extensions.GetAvailableTcpPort())
     .WithUdpPort(Extensions.GetAvailableUdpPort()).WithDiscovery(new MeaModDiscovery(null)).StartHttpServer().AdvertiseOSC().AdvertiseOSCQuery().Build();

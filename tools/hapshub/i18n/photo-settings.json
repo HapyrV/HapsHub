@@ -83,6 +83,18 @@
     "zh-CN": "{count} 项为默认值",
     "zh-TW": "{count} 項為預設值"
   },
+  "hub.photo_settings.no_default": {
+    "en": "{count} with no known default",
+    "de": "{count} ohne bekannten Standardwert",
+    "es": "{count} sin valor por defecto conocido",
+    "fr": "{count} sans valeur par défaut connue",
+    "ja": "初期値が不明: {count} 件",
+    "ko": "기본값을 알 수 없음: {count}개",
+    "ru": "значение по умолчанию неизвестно: {count}",
+    "uk": "типове значення невідоме: {count}",
+    "zh-CN": "{count} 项的默认值未知",
+    "zh-TW": "{count} 項的預設值不明"
+  },
   "hub.photo_settings.partial": {
     "en": "HapsHub only heard part of the settings, so some may be missing.",
     "de": "HapsHub hat nur einen Teil der Einstellungen gehört, es können also welche fehlen.",
@@ -106,6 +118,18 @@
     "uk": "VRChat не надіслав налаштування цього аватара ({count}): {names}",
     "zh-CN": "VRChat 没有发送此模型的 {count} 项设置：{names}",
     "zh-TW": "VRChat 沒有傳送此虛擬形象的 {count} 項設定：{names}"
+  },
+  "hub.photo_settings.unlisted": {
+    "en": "Not known, because VRChat cannot list it: {names}",
+    "de": "Nicht bekannt, weil VRChat es nicht auflisten kann: {names}",
+    "es": "No se sabe, porque VRChat no puede incluirlo en su lista: {names}",
+    "fr": "Inconnu, car VRChat ne peut pas le lister : {names}",
+    "ja": "VRChatが一覧に出せないため不明: {names}",
+    "ko": "VRChat이 목록에 표시할 수 없어 알 수 없음: {names}",
+    "ru": "Неизвестно, так как VRChat не может это перечислить: {names}",
+    "uk": "Невідомо, бо VRChat не може це перелічити: {names}",
+    "zh-CN": "未知，因为 VRChat 无法列出：{names}",
+    "zh-TW": "不明，因為 VRChat 無法列出：{names}"
   },
   "hub.photo_settings.nothing_used": {
     "en": "No gimmicks were on",

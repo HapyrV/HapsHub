@@ -4975,5 +4975,7 @@
   "hub.photo_settings.nothing_used": "Гиммики не были включены",
   "hub.photo_settings.unused": "Не использовались: {names}",
   "hub.photo_settings.hidden": "Технические значения ({count}) хранятся в фото, но здесь не показаны.",
-  "hub.set.hub.photo-metadata.settings": "Также записывать настройки камеры и гиммиков аватара (в VRChat нужен включённый OSC)"
+  "hub.set.hub.photo-metadata.settings": "Также записывать настройки камеры и гиммиков аватара (в VRChat нужен включённый OSC)",
+  "hub.photo_settings.no_default": "значение по умолчанию неизвестно: {count}",
+  "hub.photo_settings.unlisted": "Неизвестно, так как VRChat не может это перечислить: {names}"
 }

@@ -4971,5 +4971,7 @@
   "hub.photo_settings.nothing_used": "没有开启任何道具",
   "hub.photo_settings.unused": "未使用：{names}",
   "hub.photo_settings.hidden": "{count} 个技术数值保存在照片中，但未在此列出。",
-  "hub.set.hub.photo-metadata.settings": "同时写入模型的相机和道具设置（需要在 VRChat 中开启 OSC）"
+  "hub.set.hub.photo-metadata.settings": "同时写入模型的相机和道具设置（需要在 VRChat 中开启 OSC）",
+  "hub.photo_settings.no_default": "{count} 项的默认值未知",
+  "hub.photo_settings.unlisted": "未知，因为 VRChat 无法列出：{names}"
 }

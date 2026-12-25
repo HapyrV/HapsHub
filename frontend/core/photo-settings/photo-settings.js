@@ -215,8 +215,10 @@
         [/^(VRCLInterrupt|VRCLInt_IsLocal|VF[ _\d]|SYNC_(?!EM_EMOTE$|CN_)|LightLimitChanger\/System\/|VirtualLens2 (Version|TouchOverride|ExistPin|LoadPin|StorePin|ExternalPose|Zoom M|Aperture M|Exposure Range|Resolution X|QuickSelfieTrigger)|CamGripHand|VRCBreeze\/Disable\/|VRCL_Custom\/DollySpeedActive|VoiceMuffler\/(Viseme|Voice)Copy|VoiceMuffler\/MuffleToggle|Integral_Lens|FishEye_(AutoData|OuterCheck|CenterCheak|FocusCheak|setPrsetIcon|HeadMove|RightHand|ScreenHand))/, 'inner workings'],
         [/^(VRCFaceBlend[HV]|VRCLFloat[XY]|VRCLDroneV|VRCL_Custom\/Dolly(Move|Scrub|Stop|ToPin|Play)|VRCL_Custom\/(DropNext|TeleNext|TelePin|ClearPins|CGReset)|VirtualLens2 [XY]$|Integral_Drone(Right|Left|$|Horizontal)|FishEye_Drone(Ctrl_|Mode|Horizontal|Vertical|_AimCenterReset|$)|FishEye_Reset|Go\/Puppet[XY])/, 'a stick or button, only alive while it is held'],
         [/^(ShF_(\w*Reset|ParamClear|EditAreaRadius)|VRCBreeze\/Reset|Ochikage\/SetShadowtDir|TETE_SoftFocus_(FocusEditing|Reset$)|APS_ControlMode|FT(On|Off)$|Integral_Pin\d_)/, 'a stick or button, only alive while it is held'],
-        [/^(FT\/|v2\/|OGB\/|OSC|\/avatar\/|TCP\/|VRCFT)/, 'face tracking or another live signal'],
-        [/^(Is(Local|AnimatorEnabled|OnFriendsList)|PreviewMode|Viseme|Voice|Gesture(Left|Right)(Weight)?|Angular[XYZY]|Velocity(X|Y|Z|Magnitude)|Upright|Grounded|Seated|AFK|TrackingType|VRMode|MuteSelf|InStation|Earmuffs|AvatarVersion|Scale(Modified|Factor|FactorInverse)|EyeHeightAsPercent)$/, "VRChat's own"],
+        [/^(FT\/|v2\/|OGB\/|OSC|\/avatar\/|TCP\/|VRCFT|bHapticsOSC_|(sippoGrab|ShF_PBSize)_(Squish|Stretch|Angle|IsPosed|IsGrabbed)$)/, 'face tracking or another live signal'],
+        // Only inside the avatar's animator: no menu can set them, and VRChat lists them all the same.
+        [/^(CNST_TOUCH_EMOTE_LOCK_TRIGGER_[LR]|TrackingTypeProxy|VRModeProxy|FaceEmo_Hai_|_Driver_)/, 'inner workings'],
+        [/^(Is(Local|AnimatorEnabled|OnFriendsList)|PreviewMode|Viseme|Voice|Gesture(Left|Right)(Weight)?|Angular[XYZY]|Velocity(X|Y|Z|Magnitude)|Upright|Grounded|Seated|AFK|TrackingType|VRMode|MuteSelf|InStation|User(Face|Eye)Tracking|Earmuffs|AvatarVersion|Scale(Modified|Factor|FactorInverse)|EyeHeightAsPercent)$/, "VRChat's own"],
     ];
     const hiddenWhy = name => (HIDDEN.find(([re]) => re.test(name)) || [])[1] || null;
 
@@ -284,7 +286,7 @@
         for (const [k, v] of Object.entries(data.states || {})) states[k] = Array.isArray(v) ? v : [v];
         const get = name => values[name] === undefined ? undefined : raw(values[name]);
         const defaultOf = name => params[name] && params[name].def !== undefined ? params[name].def : (known.defaults || {})[name];
-        const groups = GROUPS.map(g => ({ id: g.id, name: g.name, color: g.color, quiet: !!g.quiet, on: true, changed: [], same: [], idle: [] }));
+        const groups = GROUPS.map(g => ({ id: g.id, name: g.name, color: g.color, quiet: !!g.quiet, on: true, changed: [], same: [], idle: [], unsure: [] }));
         const byId = Object.fromEntries(groups.map(g => [g.id, g])), seen = new Set(), hidden = {};
         const groupFor = name => { const i = GROUPS.findIndex(g => g.match.test(name)); seen.add(GROUPS[i].id); return groups[i]; };
 
@@ -312,16 +314,16 @@
         GROUPS.forEach((g, i) => {
             const by = g.with ? GROUPS.find(x => x.id === g.with) : g;
             groups[i].on = by.on ? !!by.on(get, states) : groups[i].changed.length > 0;
-            // Without a known default nothing can be called changed, so outfits show what is on and other values stay folded.
+            // Without a known default nothing can be called changed or untouched, so outfits show what is on and other values get a fold of their own.
             const loose = groups[i].changed.filter(r => r.noDefault);
             if (loose.length) {
                 const keep = r => !r.noDefault || (g.id === 'avatar' && r.text !== 'Off');
-                groups[i].same.push(...groups[i].changed.filter(r => !keep(r)));
+                groups[i].unsure.push(...groups[i].changed.filter(r => !keep(r)));
                 groups[i].changed = groups[i].changed.filter(keep);
                 if (!by.on) groups[i].on = groups[i].changed.length > 0;
             }
             // In the order of the menu, but each part of it in one piece, and what belongs to no part first.
-            for (const list of ['changed', 'same', 'idle']) {
+            for (const list of ['changed', 'same', 'idle', 'unsure']) {
                 const rows = groups[i][list], first = {};
                 for (const r of rows) first[r.section] = r.section ? Math.min(first[r.section] ?? Infinity, r.order ?? -1) : -2;
                 rows.sort((a, b) => first[a.section] - first[b.section] || (a.section < b.section ? -1 : a.section > b.section ? 1 : 0) || (a.order ?? -1) - (b.order ?? -1));
@@ -329,7 +331,10 @@
         });
         const present = groups.filter(g => seen.has(g.id));
         const using = present.filter(g => g.on && !g.quiet);
-        return { avatar: data.avatar || {}, taken: data.taken || '', read: data.read || 'none', missing: (known.missing || []).map(canon).filter(n => values[n] === undefined).map(n => (params[n] || {}).label ? `${GROUPS.find(g => g.match.test(n)).name}: ${params[n].label}` : tidy(n)), used: using.map(g => ({ id: g.id, name: g.name, color: g.color })), groups: using.concat(present.filter(g => g.on && g.quiet), present.filter(g => !g.on)), hidden };
+        // VRChat's list can't hold a value whose name is also the start of other names (Go/Dash next to Go/Dash/Right), so that one is no failure.
+        const names = Object.keys(values), isFolder = n => names.some(x => x.startsWith(n + '/')), called = n => (params[n] || {}).label ? `${GROUPS.find(g => g.match.test(n)).name}: ${[params[n].section, params[n].label].filter(Boolean).join(' · ')}` : tidy(n);
+        const absent = (known.missing || []).map(canon).filter(n => values[n] === undefined);
+        return { avatar: data.avatar || {}, taken: data.taken || '', read: data.read || 'none', missing: absent.filter(n => !isFolder(n)).map(called), unlisted: absent.filter(isFolder).map(called), used: using.map(g => ({ id: g.id, name: g.name, color: g.color })), groups: using.concat(present.filter(g => g.on && g.quiet), present.filter(g => !g.on)), hidden };
     }
 
     // ---- Drawing ----
@@ -351,7 +356,8 @@
         const card = g => `<section class="ps-group${g.on ? '' : ' ps-off'}" style="--ps:${g.color}"><header><i></i><b>${e(g.name)}</b><span>${e(g.on ? fill(t('hub.photo_settings.changed', '{count} changed'), { count: g.changed.length }) : t('hub.photo_settings.off', 'off'))}</span></header>`
             + (g.on ? rows(g.changed, true) : fold(t('hub.photo_settings.set_not_used', '{count} set, but not used'), g.changed, true))
             + (g.on ? fold(t('hub.photo_settings.set_not_used', '{count} set, but not used'), g.idle, true) : '')
-            + fold(t('hub.photo_settings.at_default', '{count} at default'), g.on ? g.same : g.same.concat(g.idle), false) + '</section>';
+            + fold(t('hub.photo_settings.at_default', '{count} at default'), g.on ? g.same : g.same.concat(g.idle), false)
+            + fold(t('hub.photo_settings.no_default', '{count} with no known default'), g.unsure, false) + '</section>';
         const off = v.groups.filter(g => !g.on), on = v.groups.filter(g => g.on), count = Object.values(v.hidden).reduce((a, b) => a + b, 0);
         return `<div class="ps-panel">`
             + (v.read === 'partial' ? `<p class="ps-note">${e(t('hub.photo_settings.partial', 'HapsHub only heard part of the settings, so some may be missing.'))}</p>` : '')
@@ -359,6 +365,7 @@
             + `<div class="ps-used">${v.used.map(g => `<span style="--ps:${g.color}">${e(g.name)}</span>`).join('') || `<em>${e(t('hub.photo_settings.nothing_used', 'No gimmicks were on'))}</em>`}</div>`
             + on.map(card).join('')
             + (off.length ? `<details class="ps-fold ps-unused"><summary>${e(fill(t('hub.photo_settings.unused', 'Not used: {names}'), { names: off.map(g => g.name).join(', ') }))}</summary>${off.map(card).join('')}</details>` : '')
+            + (v.unlisted.length ? `<p class="ps-note">${e(fill(t('hub.photo_settings.unlisted', 'Not known, because VRChat cannot list it: {names}'), { names: v.unlisted.join(', ') }))}</p>` : '')
             + (count ? `<p class="ps-note">${e(fill(t('hub.photo_settings.hidden', '{count} technical values are kept in the photo but not listed.'), { count }))}</p>` : '')
             + `</div>`;
     }
