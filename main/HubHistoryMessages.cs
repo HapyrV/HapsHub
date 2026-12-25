@@ -96,6 +96,7 @@ public partial class AppShell
                 try
                 {
                     PngMetadata.Write(path, metadata, settings);
+                    if (settings != null) SendPhotoSettings(path); // The photo may be open already.
                     return;
                 }
                 catch (IOException) { /* Still in use. */ }

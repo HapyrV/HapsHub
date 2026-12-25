@@ -106,8 +106,13 @@ try {
     const before = shoot(new Date(Date.now() - 3600e3)), fresh = shoot();
     await sleep(100);
     await send('/avatar/parameters/VRCLZoomRadial', 0.1); // Changed after the photo: must not show up in it.
+    // Opened before its settings are written: the card has to come by itself, without opening the photo again.
+    await page.eval(`openPhotoDetail({ path: ${JSON.stringify(fresh)}, name: 'fresh.png', type: 'image', url: '', players: [] })`);
+    const early = await page.eval(`!document.querySelector('${card}')`);
     const got = await waitFor('the settings in the new photo', () => readBack(fresh), 25000).catch(() => null);
     check('a new photo gets its settings', got?.avatar.id === avatar && got?.avatar.name === 'Test Avatar', JSON.stringify(got));
+    const late = await waitFor('the card in the open photo', () => page.eval(`/Test Avatar/.test(document.querySelector('${card}')?.textContent || '')`), 5000).catch(() => false);
+    check('a photo opened right away gets its card once the settings are in', early && late, `without at first: ${early}, card later: ${late}`);
     check('with the values from when it was taken', got?.values.VRCLZoomRadial === 0.6 && got?.values.ShF_Shadow === 0.85 && got?.values.ShF_EnableLocal === true, JSON.stringify(got?.values));
     check('an hour-old photo that turns up gets none', readBack(before) === null);
 
