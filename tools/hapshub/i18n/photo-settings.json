@@ -96,10 +96,10 @@
     "zh-TW": "HapsHub 只收到部分設定，可能有遺漏。"
   },
   "hub.photo_settings.missing": {
-    "en": "VRChat did not send {count} settings this avatar has: {names}",
-    "de": "VRChat hat {count} Einstellungen dieses Avatars nicht gesendet: {names}",
-    "es": "VRChat no envió {count} ajustes que tiene este avatar: {names}",
-    "fr": "VRChat n'a pas envoyé {count} réglages de cet avatar : {names}",
+    "en": "VRChat did not send some of this avatar's settings ({count}): {names}",
+    "de": "VRChat hat Einstellungen dieses Avatars nicht gesendet ({count}): {names}",
+    "es": "VRChat no envió algunos ajustes de este avatar ({count}): {names}",
+    "fr": "VRChat n'a pas envoyé certains réglages de cet avatar ({count}) : {names}",
     "ja": "このアバターの設定のうち {count} 件がVRChatから送られませんでした: {names}",
     "ko": "VRChat이 이 아바타의 설정 {count}개를 보내지 않았습니다: {names}",
     "ru": "VRChat не прислал настройки этого аватара ({count}): {names}",

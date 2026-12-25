@@ -1,0 +1,6 @@
+/* Eagle makes the panel as tall as the body's content, so nothing here may depend on the window's height. */
+:root { --tx1: #b4cbe2; --tx2: #96b1cd; --tx3: #7491ae; --accent: #2196f3; }
+html { background: #00171f; }
+body { margin: 0; padding: 10px; display: flow-root; font-family: 'Retroma Matcha', 'Segoe UI', 'Helvetica Neue', sans-serif; font-size: 12px; color: var(--tx1); }
+.photo-where { margin-bottom: 10px; }
+.photo-avatar { margin: 0 0 8px; font: 15px 'Bauhaus 93', 'Retroma Matcha', 'Segoe UI', sans-serif; color: #00c3dc; overflow-wrap: anywhere; }

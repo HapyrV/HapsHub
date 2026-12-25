@@ -1,0 +1,6 @@
+{
+    "world": { "en": "World", "de": "Welt", "es": "Mundo", "fr": "Monde", "ja": "ワールド", "ko": "월드", "ru": "Мир", "uk": "Світ", "zh-CN": "世界", "zh-TW": "世界" },
+    "people": { "en": "People", "de": "Personen", "es": "Personas", "fr": "Personnes", "ja": "メンバー", "ko": "사람", "ru": "Люди", "uk": "Люди", "zh-CN": "玩家", "zh-TW": "玩家" },
+    "no_settings": { "en": "No avatar settings in this picture", "de": "Keine Avatar-Einstellungen in diesem Bild", "es": "Esta imagen no tiene ajustes del avatar", "fr": "Aucun réglage d'avatar dans cette image", "ja": "この画像にはアバターの設定がありません", "ko": "이 이미지에는 아바타 설정이 없습니다", "ru": "В этом изображении нет настроек аватара", "uk": "У цьому зображенні немає налаштувань аватара", "zh-CN": "此图片中没有模型设置", "zh-TW": "此圖片中沒有虛擬形象設定" },
+    "unreadable": { "en": "This picture could not be read", "de": "Dieses Bild konnte nicht gelesen werden", "es": "No se pudo leer esta imagen", "fr": "Impossible de lire cette image", "ja": "この画像を読み込めませんでした", "ko": "이 이미지를 읽을 수 없습니다", "ru": "Не удалось прочитать это изображение", "uk": "Не вдалося прочитати це зображення", "zh-CN": "无法读取此图片", "zh-TW": "無法讀取此圖片" }
+}

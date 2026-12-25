@@ -4977,7 +4977,7 @@
   "hub.photo_settings.set_not_used": "{count} set, but not used",
   "hub.photo_settings.at_default": "{count} at default",
   "hub.photo_settings.partial": "HapsHub only heard part of the settings, so some may be missing.",
-  "hub.photo_settings.missing": "VRChat did not send {count} settings this avatar has: {names}",
+  "hub.photo_settings.missing": "VRChat did not send some of this avatar's settings ({count}): {names}",
   "hub.photo_settings.nothing_used": "No gimmicks were on",
   "hub.photo_settings.unused": "Not used: {names}",
   "hub.photo_settings.hidden": "{count} technical values are kept in the photo but not listed.",

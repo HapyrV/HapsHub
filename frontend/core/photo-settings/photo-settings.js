@@ -355,7 +355,7 @@
         const off = v.groups.filter(g => !g.on), on = v.groups.filter(g => g.on), count = Object.values(v.hidden).reduce((a, b) => a + b, 0);
         return `<div class="ps-panel">`
             + (v.read === 'partial' ? `<p class="ps-note">${e(t('hub.photo_settings.partial', 'HapsHub only heard part of the settings, so some may be missing.'))}</p>` : '')
-            + (v.missing.length ? `<p class="ps-note ps-warn" title="${e(v.missing.join('\n'))}">${e(fill(t('hub.photo_settings.missing', 'VRChat did not send {count} settings this avatar has: {names}'), { count: v.missing.length, names: v.missing.slice(0, 3).join(', ') + (v.missing.length > 3 ? '…' : '') }))}</p>` : '')
+            + (v.missing.length ? `<p class="ps-note ps-warn" title="${e(v.missing.join('\n'))}">${e(fill(t('hub.photo_settings.missing', "VRChat did not send some of this avatar's settings ({count}): {names}"), { count: v.missing.length, names: v.missing.slice(0, 3).join(', ') + (v.missing.length > 3 ? '…' : '') }))}</p>` : '')
             + `<div class="ps-used">${v.used.map(g => `<span style="--ps:${g.color}">${e(g.name)}</span>`).join('') || `<em>${e(t('hub.photo_settings.nothing_used', 'No gimmicks were on'))}</em>`}</div>`
             + on.map(card).join('')
             + (off.length ? `<details class="ps-fold ps-unused"><summary>${e(fill(t('hub.photo_settings.unused', 'Not used: {names}'), { names: off.map(g => g.name).join(', ') }))}</summary>${off.map(card).join('')}</details>` : '')

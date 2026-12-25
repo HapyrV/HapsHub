@@ -1,0 +1,15 @@
+{
+    "id": "hapshub-photo-settings",
+    "version": "1.0.0",
+    "platform": "all",
+    "arch": "all",
+    "name": "Avatar settings",
+    "logo": "/logo.png",
+    "keywords": ["vrchat", "hapshub", "avatar", "vrclens"],
+    "devTools": false,
+    "preview": {
+        "png": {
+            "inspector": { "path": "index.html", "height": 40, "multiSelect": false }
+        }
+    }
+}
