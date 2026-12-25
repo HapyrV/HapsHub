@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <Compile Include="..\..\..\Hub\**\*.cs" LinkBase="Hub" />
+    <EmbeddedResource Include="..\..\..\Hub\Data\avatar-states.json" LogicalName="HapsHub.avatar-states.json" />
+    <None Update="avatar-states-replay.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="SkiaSharp" Version="2.88.8" />

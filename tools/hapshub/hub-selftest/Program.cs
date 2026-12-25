@@ -1017,6 +1017,47 @@ static byte[] TinyPng(params (string Type, byte[] Data)[] extra)
     return stream.ToArray();
 }
 
+// The avatar's own button logic, pressed at random in Unity: what was reported every 0.1 s and what each setting really was.
+static IEnumerable<(System.Text.Json.JsonElement Log, int Index)> ReadReplay()
+{
+    var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "avatar-states-replay.json")));
+    return document.RootElement.EnumerateArray().Select((log, i) => (log, i));
+}
+
+static List<string> Replay(System.Text.Json.JsonElement log, AvatarStateTracker tracker, int from, bool fresh, bool exact, out int compared, out int known)
+{
+    var wrong = new List<string>();
+    var time = new DateTime(2026, 1, 1);
+    var values = log.GetProperty("start").EnumerateObject().ToDictionary(v => v.Name, v => v.Value.GetDouble());
+    compared = known = 0;
+    if (from == 0) { tracker.Start(time, fresh); foreach (var (name, value) in values) tracker.Set(name, value, time); time = time.AddSeconds(3); }
+    var index = 0;
+    foreach (var op in log.GetProperty("ops").EnumerateArray())
+    {
+        if (index == from && from > 0) { tracker.Start(time, fresh); foreach (var (name, value) in values) tracker.Set(name, value, time); }
+        foreach (var tick in op.GetProperty("ticks").EnumerateArray())
+        {
+            foreach (var change in tick.EnumerateObject())
+            {
+                values[change.Name] = change.Value.GetDouble();
+                if (index >= from) tracker.Set(change.Name, change.Value.GetDouble(), time);
+            }
+            time = time.AddSeconds(0.1);
+        }
+        if (index++ < from) continue;
+        var states = tracker.At(time);
+        foreach (var real in op.GetProperty("after").EnumerateObject())
+        {
+            if (!states.TryGetValue(real.Name, out var options)) { wrong.Add($"#{index} {real.Name} missing"); continue; }
+            compared++;
+            if (options.Count == 1) known++;
+            if (exact ? options.Count != 1 || options[0] != real.Value.GetString() : !options.Contains(real.Value.GetString()!))
+                wrong.Add($"#{index} {op.GetProperty("press").GetString()}: {real.Name} is {real.Value.GetString()}, said {string.Join("/", options)}");
+        }
+    }
+    return wrong;
+}
+
 static byte[] TextEntry(string keyword, string text) =>
     System.Text.Encoding.Latin1.GetBytes(keyword).Concat(new byte[] { 0, 0, 0, 0, 0 }).Concat(System.Text.Encoding.UTF8.GetBytes(text)).ToArray();
 
@@ -1068,6 +1109,97 @@ await Check("screenshot details: another app's details are kept, and bad files a
     lying[33] = 0x7F; // The next chunk now claims to be enormous.
     File.WriteAllBytes(noTrust, lying);
     Assert(PngMetadata.Read(noTrust) == null, "a false length must not be followed");
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: following the buttons gives what the avatar really had after 490 random presses", () =>
+{
+    foreach (var (log, n) in ReadReplay())
+    {
+        var tracker = new AvatarStateTracker(AvatarStateRules.Shipped, 0.1);
+        var wrong = Replay(log, tracker, 0, fresh: true, exact: true, out var compared, out _);
+        Assert(compared > 5000 && wrong.Count == 0, $"avatar {n}: {wrong.Count} of {compared} wrong, first: {string.Join(" | ", wrong.Take(6))}");
+    }
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: joining late never rules out what's true, and presses narrow it down", () =>
+{
+    foreach (var (log, n) in ReadReplay())
+    {
+        var sure = 0; var total = 0;
+        foreach (var from in new[] { 40, 111, 200, 333 })
+        {
+            var tracker = new AvatarStateTracker(AvatarStateRules.Shipped, 0.1);
+            var wrong = Replay(log, tracker, from, fresh: false, exact: false, out var compared, out var known);
+            Assert(wrong.Count == 0, $"avatar {n} from {from}: {wrong.Count} of {compared} ruled out, first: {string.Join(" | ", wrong.Take(6))}");
+            sure += known; total += compared;
+        }
+        // A plain on/off button can never be pinned down by pressing it, only by Reset or a new avatar, so this stays well under 100%.
+        Assert(sure > total / 3, $"only {sure} of {total} were narrowed to one answer");
+        Console.WriteLine($"      avatar {n}: joined late, one answer in {100 * sure / total}% of checks");
+    }
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: a photo gets the values from when it was taken, not from when its file landed", () =>
+{
+    var t = new DateTime(2026, 12, 25, 5, 46, 40, DateTimeKind.Local);
+    var recorder = new AvatarSettingsRecorder(_ => new AvatarStateTracker(AvatarStateRules.Shipped));
+    Assert(recorder.At(t) == null, "nothing is known yet");
+    recorder.AvatarChanged("avtr_a", t);
+    recorder.Set("Zoom", 0.2f, t.AddSeconds(0.1));
+    recorder.Sync("avtr_a", new Dictionary<string, object> { ["Zoom"] = 0.2f, ["On"] = true, ["Mode"] = 3, ["VRCLFeatureToggle"] = 0 }, t.AddSeconds(0.4), t.AddSeconds(0.5));
+    recorder.Set("Zoom", 0.7f, t.AddSeconds(5));
+    recorder.Set("VRCLFeatureToggle", 14, t.AddSeconds(6));
+    recorder.Set("VRCLFeatureToggle", 0, t.AddSeconds(6.01));
+    recorder.Set("Zoom", 0.9f, t.AddSeconds(9));
+    recorder.Set("VRCLFeatureToggle", 14, t.AddSeconds(10));
+    recorder.Set("VRCLFeatureToggle", 0, t.AddSeconds(10.2));
+    var taken = AvatarSettingsRecorder.TakenAt("VRChat_2026-12-25_05-46-48.780_2160x3840.png")!.Value;
+    var shot = recorder.At(taken)!;
+    Assert(shot.AvatarId == "avtr_a" && shot.Read == "full" && shot.Values["Zoom"].Equals(0.7f) && shot.Values["On"].Equals(true) && shot.Values["Mode"].Equals(3), "values");
+    Assert(shot.States["vrclens.stabilizer"].Single() == "straight" && recorder.At(t.AddSeconds(5))!.States["vrclens.stabilizer"].Single() == "on" && recorder.At(t.AddSeconds(12))!.States["vrclens.stabilizer"].Single() == "off", "stabilizer");
+    Assert(!shot.States.ContainsKey("ochikage.direction"), "a gimmick this avatar hasn't got");
+    // A value VRChat reported after it was asked for all of them wins over the answer.
+    recorder.Set("Zoom", 0.1f, t.AddSeconds(20));
+    recorder.Sync("avtr_a", new Dictionary<string, object> { ["Zoom"] = 0.9f, ["On"] = false }, t.AddSeconds(19.9), t.AddSeconds(20.1));
+    Assert(recorder.At(t.AddSeconds(21))!.Values["Zoom"].Equals(0.1f) && recorder.At(t.AddSeconds(21))!.Values["On"].Equals(false) && recorder.At(t.AddSeconds(20))!.Values["On"].Equals(true), "late answer");
+    recorder.AvatarChanged("avtr_b", t.AddSeconds(30));
+    recorder.Set("Zoom", 0.5f, t.AddSeconds(31));
+    Assert(recorder.At(taken)!.Values["Zoom"].Equals(0.7f) && recorder.At(t.AddSeconds(32))! is { AvatarId: "avtr_b", Read: "partial" } later && later.Values.Count == 1, "avatar change");
+    Assert(AvatarSettingsRecorder.TakenAt("holiday.png") == null && AvatarSettingsRecorder.TakenAt("VRChat_2026-13-45_05-46-48.780_1x1.png") == null, "odd names");
+    // Values before the avatar's name is known: everything inside is unsure, not at rest.
+    var late = new AvatarSettingsRecorder(_ => new AvatarStateTracker(AvatarStateRules.Shipped));
+    late.Set("VRCLFeatureToggle", 0, t);
+    late.Sync("avtr_c", new Dictionary<string, object> { ["VRCLFeatureToggle"] = 0 }, t, t.AddSeconds(1));
+    Assert(late.At(t.AddSeconds(5))!.States["vrclens.stabilizer"].Count == 3, "joined late but sounds sure");
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: written into a photo beside the world and people, and read back whole", () =>
+{
+    var path = Path.Combine(Fresh("png-settings"), "VRChat_test.png");
+    var original = TinyPng();
+    File.WriteAllBytes(path, original);
+    var shot = new AvatarSnapshot("avtr_a", "Mé 日本", new DateTime(2026, 12, 25), "full", new Dictionary<string, object> { ["b/Zoom"] = 0.123456789f, ["a"] = true, ["n"] = 7 },
+        new Dictionary<string, IReadOnlyList<string>> { ["vrclens.mode"] = new[] { "green" }, ["vrclens.model"] = new[] { "shown", "hidden" } });
+    var metadata = new PhotoMetadata("HapsHub", "usr_me", "Me", "wrld_1", "W", "", Array.Empty<PhotoPerson>());
+    Assert(PngMetadata.Write(path, metadata, AvatarSettingsRecorder.ToJson(shot)), "refused");
+    Assert(PngMetadata.Read(path)!.WorldId == "wrld_1" && PngMetadata.ReadTexts(path)["Description"] == PngMetadata.ToJson(metadata), "world and people must stay as other apps expect");
+    using var json = System.Text.Json.JsonDocument.Parse(PngMetadata.ReadSettings(path)!);
+    var values = json.RootElement.GetProperty("values");
+    Assert(values.GetProperty("b/Zoom").GetDouble() == 0.12346 && values.GetProperty("a").GetBoolean() && values.GetProperty("n").GetInt32() == 7, "values");
+    Assert(json.RootElement.GetProperty("states").GetProperty("vrclens.mode").GetString() == "green" && json.RootElement.GetProperty("states").GetProperty("vrclens.model").GetArrayLength() == 2, "states");
+    Assert(json.RootElement.GetProperty("avatar").GetProperty("name").GetString() == "Mé 日本", "name");
+    var once = File.ReadAllBytes(path);
+    Assert(!PngMetadata.Write(path, metadata, "{}") && File.ReadAllBytes(path).SequenceEqual(once), "a second write must not stack up");
+    Assert(once.AsSpan(once.Length - (original.Length - 33)).SequenceEqual(original.AsSpan(33)), "the picture data changed");
+    using var picture = SkiaSharp.SKBitmap.Decode(path);
+    Assert(picture != null, "the picture no longer opens");
+    // A photo that already has another app's details still gets the settings.
+    File.WriteAllBytes(path, TinyPng(("iTXt", TextEntry("Description", "{\"application\":\"VRCX\"}"))));
+    Assert(PngMetadata.Write(path, metadata, "{\"v\":1}") && PngMetadata.ReadTexts(path)["Description"].Contains("VRCX") && PngMetadata.ReadSettings(path) == "{\"v\":1}", "beside VRCX");
     return Task.CompletedTask;
 });
 

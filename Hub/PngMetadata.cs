@@ -48,6 +48,8 @@ public sealed class PhotoMetadataModule : IHubModule
 public static class PngMetadata
 {
     private const string DescriptionKeyword = "Description";
+    /// <summary>HapsHub's own entry for the avatar's settings; the photo window and the Eagle plugin read it.</summary>
+    public const string SettingsKeyword = "HapsHub.AvatarSettings";
     private const string XmpKeyword = "XML:com.adobe.xmp";
     private const int MaxTextChunk = 16 * 1024 * 1024;
     private static readonly byte[] Signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
@@ -221,16 +223,35 @@ public static class PngMetadata
     /// Adds the details to a PNG. False, and nothing changed, if the file isn't a whole PNG or
     /// already has details from another app.
     /// </summary>
-    public static bool Write(string path, PhotoMetadata metadata)
+    public static bool Write(string path, PhotoMetadata metadata) => WriteTexts(path, (DescriptionKeyword, ToJson(metadata), false));
+
+    /// <summary>The avatar's settings kept in a photo, or null if it has none.</summary>
+    public static string? ReadSettings(string path) => ReadTexts(path).GetValueOrDefault(SettingsKeyword);
+
+    /// <summary>
+    /// Adds the world and people, and the avatar's settings, in one go. What the file already has is kept, so a
+    /// repeat never stacks up. The settings sit in their own compressed entry, which other apps skip.
+    /// </summary>
+    public static bool Write(string path, PhotoMetadata? metadata, string? settings)
+    {
+        var entries = new List<(string, string, bool)>();
+        if (metadata != null) entries.Add((DescriptionKeyword, ToJson(metadata), false));
+        if (settings != null) entries.Add((SettingsKeyword, settings, true));
+        return WriteTexts(path, entries.ToArray());
+    }
+
+    private static bool WriteTexts(string path, params (string Keyword, string Text, bool Compress)[] entries)
     {
         var original = File.ReadAllBytes(path);
         var ihdrEnd = FindIhdrEnd(original);
         if (ihdrEnd < 0 || !IsWhole(original)) return false;
-        if (ReadTexts(path).ContainsKey(DescriptionKeyword)) return false;
+        var have = ReadTexts(path);
+        var add = entries.Where(e => !have.ContainsKey(e.Keyword)).ToList();
+        if (add.Count == 0) return false;
 
-        using var output = new MemoryStream(original.Length + 1024);
+        using var output = new MemoryStream(original.Length + 32 * 1024);
         output.Write(original, 0, ihdrEnd);
-        WriteTextChunk(output, DescriptionKeyword, ToJson(metadata));
+        foreach (var (keyword, text, compress) in add) WriteTextChunk(output, keyword, text, compress);
         output.Write(original, ihdrEnd, original.Length - ihdrEnd);
 
         var created = File.GetCreationTimeUtc(path);
@@ -261,13 +282,21 @@ public static class PngMetadata
         return false;
     }
 
-    private static void WriteTextChunk(Stream stream, string keyword, string text)
+    private static void WriteTextChunk(Stream stream, string keyword, string text, bool compress)
     {
         using var body = new MemoryStream();
         body.Write(Encoding.ASCII.GetBytes("iTXt"));
         body.Write(Encoding.Latin1.GetBytes(keyword));
-        body.Write(new byte[] { 0, 0, 0, 0, 0 }); // End of keyword, not compressed, method, no language, no translation.
-        body.Write(Encoding.UTF8.GetBytes(text));
+        body.Write(new byte[] { 0, (byte)(compress ? 1 : 0), 0, 0, 0 }); // End of keyword, compressed or not, method, no language, no translation.
+        if (compress)
+        {
+            using var zlib = new ZLibStream(body, CompressionLevel.SmallestSize, leaveOpen: true);
+            zlib.Write(Encoding.UTF8.GetBytes(text));
+        }
+        else
+        {
+            body.Write(Encoding.UTF8.GetBytes(text));
+        }
         var bytes = body.ToArray();
         WriteUInt32(stream, (uint)(bytes.Length - 4));
         stream.Write(bytes, 0, bytes.Length);
