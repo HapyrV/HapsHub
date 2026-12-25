@@ -35,6 +35,10 @@ eq(shf(true).used.map(g => g.id), ['shadowfield']); eq(shf(true).groups[0].chang
 eq(shf(false).used, []); eq(PS.view({ read: 'full', values: {}, states: { 'vrclens.camera': ['on', 'paused'] } }).groups[0].changed[0].text, 'Unknown (On or Paused)');
 eq(PS.render({ read: 'full', values: { '<img>': 1 } }).includes('<img>'), false);
 eq(PS.view({ read: 'full', values: { VirtualLens2_Zoom: 0 }, known: { missing: ['VirtualLens2 Zoom', 'ShF_Shadow'] } }).missing.length, 1);
+// ShadowField's Clear button turns five settings off: one line, until one of them is turned up again.
+const cleared = more => PS.view({ read: 'full', values: { ShF_EnableLocal: true, ShF_Shadow: 0, ShF_VolumeFogIntensity: 0, ShF_VolumeShadow: 0, ShF_Mono: 0, ShF_Vignette: false, ...more } }).groups.find(g => g.id === 'shadowfield').changed.map(r => r.label);
+eq(cleared({}), ['Enabled', 'Cleared']); eq(cleared({ ShF_Shadow: 0.4 }).length, 6); eq(cleared({ ShF_Shadow: 0.4 }).includes('Cleared'), false); eq(cleared({ ShF_Shadow: params.ShF_Shadow.def }).length, 5);
+eq(cleared({ ShF_Vignette: undefined }).includes('Cleared'), false);
 // A value and others below its name don't fit in VRChat's list together: the one left out is said once, and not as something that went wrong.
 const dash = PS.view({ read: 'full', values: { 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash', 'ShF_Shadow'] } });
 eq(dash.missing.length, 1); eq(dash.unlisted.length, 1); assert.match(dash.unlisted[0], /^Pose and movement: .*Dash/); checks++;
@@ -55,6 +59,9 @@ for (const file of process.argv.slice(2)) {
     const a = JSON.parse(fs.readFileSync(file, 'utf8')), types = Object.fromEntries(a.parameters.map(p => [p.n, p.t]));
     const values = Object.fromEntries(a.parameters.map(p => [p.n.replace(/ /g, '_'), a.log.startVals[p.n] ?? p.d]).map(([n, v]) => [n, types[n] === 'Bool' ? v > 0.5 : v]));
     const v = PS.view({ read: 'full', values, known: { expect: [] } });
+    // The one line says what the button really does in this avatar.
+    const clear = a.press.find(p => p.p === 'ShF_ParamClear');
+    if (clear) eq(clear.after.filter(n => n.startsWith('ShF_')).sort(), [...PS.CLEARED[0].names].sort(), `${a.avatar}: what Clear changes`);
     const changed = v.groups.flatMap(g => g.changed.concat(g.idle)).filter(r => !r.name.startsWith('__MA/') && !/^VRCLInt_(DroneSpeed|TrackSmooth)$/.test(r.name)); // VRCLens fills those two in when its camera first runs; the export has them before that.
     eq(changed.map(r => `${r.name}: ${r.text}, default ${r.def}`), [], `${a.avatar} at rest`);
     const listed = v.groups.reduce((n, g) => n + g.changed.length + g.same.length + g.idle.length + g.unsure.length, 0), hidden = Object.values(v.hidden).reduce((x, y) => x + y, 0);

@@ -247,6 +247,11 @@
         [/^Integral_CrossFilter_(?!Weight)/, 'Integral_CrossFilter_Weight'],
     ];
 
+    // One press that turns several settings off at once is one line, for as long as all of them are still off.
+    const CLEARED = [
+        { group: 'shadowfield', names: ['ShF_Shadow', 'ShF_VolumeFogIntensity', 'ShF_VolumeShadow', 'ShF_Mono', 'ShF_Vignette'], label: 'Cleared', text: 'Shadow, fog, monochrome and vignette off' },
+    ];
+
     const raw = v => v === true ? 1 : v === false ? 0 : v;
     const tidy = name => name.replace(/^__MA\/AutoParam\//, '').replace(/\$[0-9a-f]+$/, '').replace(/^[A-Za-z]+\d?[ _]Custom\//, '').replace(/^(VRCL(Int|S|T)?_?|VRCL_Custom\/|ShF_|TETE_SoftFocus_|Integral_|FishEye_|VirtualLens2 |VRCPOS\/|VRCBreeze\/|Ochikage\/|PhotoCloak\/|Go\/|APS_|EM_|CN_)/, '')
         .replace(/[_/]+/g, ' ').replace(/([a-z\d])([A-Z])/g, '$1 $2').trim() || name;
@@ -311,6 +316,12 @@
             else if ((gate && get(gate[1]) !== undefined && get(gate[1]) <= 0.5) || (power !== undefined && power <= 0.0005)) group.idle.push(row);
             else { row.noDefault = def === undefined; group.changed.push(row); }
         }
+        for (const c of CLEARED) {
+            const g = byId[c.group], rows = g.changed.filter(r => c.names.includes(r.name));
+            if (rows.length !== c.names.length || !c.names.every(n => same(get(n), 0))) continue;
+            g.changed = g.changed.filter(r => !rows.includes(r));
+            g.changed.push({ name: c.names.join('\n'), label: c.label, section: '', text: c.text, note: '', swatch: '', order: Math.min(...rows.map(r => r.order)) });
+        }
         GROUPS.forEach((g, i) => {
             const by = g.with ? GROUPS.find(x => x.id === g.with) : g;
             groups[i].on = by.on ? !!by.on(get, states) : groups[i].changed.length > 0;
@@ -370,7 +381,7 @@
             + `</div>`;
     }
 
-    const api = { view, render, format, unitOf, hiddenWhy, groupOf, canon, tidy, curve, CURVES, GROUPS, STATES, UNITS, SWITCHES, AMOUNTS };
+    const api = { view, render, format, unitOf, hiddenWhy, groupOf, canon, tidy, curve, CURVES, GROUPS, STATES, UNITS, SWITCHES, AMOUNTS, CLEARED };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.PhotoSettings = api;
 })(typeof window !== 'undefined' ? window : globalThis);
