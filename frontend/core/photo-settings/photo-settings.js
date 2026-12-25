@@ -331,10 +331,10 @@
         });
         const present = groups.filter(g => seen.has(g.id));
         const using = present.filter(g => g.on && !g.quiet);
-        // VRChat's list can't hold a value whose name is also the start of other names (Go/Dash next to Go/Dash/Right), so that one is no failure.
-        const names = Object.keys(values), isFolder = n => names.some(x => x.startsWith(n + '/')), called = n => (params[n] || {}).label ? `${GROUPS.find(g => g.match.test(n)).name}: ${[params[n].section, params[n].label].filter(Boolean).join(' · ')}` : tidy(n);
+        // VRChat's list can't hold both a value and others below its name (Go/Dash and Go/Dash/Right/FistWeight). Either side may be the one left out, and that is no failure.
+        const names = Object.keys(values), crowded = n => names.some(x => x.startsWith(n + '/') || n.startsWith(x + '/')), called = n => (params[n] || {}).label ? `${GROUPS.find(g => g.match.test(n)).name}: ${[params[n].section, params[n].label].filter(Boolean).join(' · ')}` : tidy(n);
         const absent = (known.missing || []).map(canon).filter(n => values[n] === undefined);
-        return { avatar: data.avatar || {}, taken: data.taken || '', read: data.read || 'none', missing: absent.filter(n => !isFolder(n)).map(called), unlisted: absent.filter(isFolder).map(called), used: using.map(g => ({ id: g.id, name: g.name, color: g.color })), groups: using.concat(present.filter(g => g.on && g.quiet), present.filter(g => !g.on)), hidden };
+        return { avatar: data.avatar || {}, taken: data.taken || '', read: data.read || 'none', missing: absent.filter(n => !crowded(n)).map(called), unlisted: absent.filter(crowded).map(called), used: using.map(g => ({ id: g.id, name: g.name, color: g.color })), groups: using.concat(present.filter(g => g.on && g.quiet), present.filter(g => !g.on)), hidden };
     }
 
     // ---- Drawing ----

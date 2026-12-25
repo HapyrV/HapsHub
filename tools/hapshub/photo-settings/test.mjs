@@ -35,9 +35,10 @@ eq(shf(true).used.map(g => g.id), ['shadowfield']); eq(shf(true).groups[0].chang
 eq(shf(false).used, []); eq(PS.view({ read: 'full', values: {}, states: { 'vrclens.camera': ['on', 'paused'] } }).groups[0].changed[0].text, 'Unknown (On or Paused)');
 eq(PS.render({ read: 'full', values: { '<img>': 1 } }).includes('<img>'), false);
 eq(PS.view({ read: 'full', values: { VirtualLens2_Zoom: 0 }, known: { missing: ['VirtualLens2 Zoom', 'ShF_Shadow'] } }).missing.length, 1);
-// A name that is also a folder is left out of VRChat's list: said once, and not as something that went wrong.
+// A value and others below its name don't fit in VRChat's list together: the one left out is said once, and not as something that went wrong.
 const dash = PS.view({ read: 'full', values: { 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash', 'ShF_Shadow'] } });
 eq(dash.missing.length, 1); eq(dash.unlisted.length, 1); assert.match(dash.unlisted[0], /^Pose and movement: .*Dash/); checks++;
+const below = PS.view({ read: 'full', values: { 'Go/Dash': false }, known: { missing: ['Go/Dash/Right/FistWeight', 'Go/DashDistance'] } }); eq([below.missing.length, below.unlisted.length], [1, 1]);
 eq(PS.view({ read: 'full', values: { 'Go/DashDistance': 0 }, known: { missing: ['Go/Dash'] } }).unlisted, []);
 eq(PS.view({ read: 'full', values: { 'Go/Dash': true, 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash'] } }).unlisted, []);
 const dashHtml = PS.render({ read: 'full', values: { 'Go/Dash/Right/FistWeight': 0 }, known: { missing: ['Go/Dash'] } }); eq([dashHtml.includes('ps-warn'), dashHtml.split('cannot list it').length], [false, 2]);

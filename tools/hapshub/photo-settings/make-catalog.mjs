@@ -47,7 +47,7 @@ const LIMITS = {
     'vrclens.pivot': 'That it is placed is known. Where it is, is not.',
     'ochikage.direction': 'That you set the direction is known. The direction itself is not.',
 };
-const UNLISTED = "Known once you switch it while HapsHub is running. Before that it is not, because VRChat's list leaves out a value whose name is also the start of other names.";
+const UNLISTED = "Known once you switch it while HapsHub is running. Before that it is not, because VRChat's list can't hold both a value and others below its name, and leaves one out.";
 // Other buttons and sticks, by the value they set. 'reset': it only puts back settings that are read anyway.
 const PRESSES = [
     [/^VRCLT_DirectStream$/, '@vrclens.movie'], [/^Ochikage\/SetShadowtDir$/, '@ochikage.direction'],
@@ -164,7 +164,7 @@ const report = avatars.map(a => {
     const moved = new Map(); // What each press really changed in Unity's random press log.
     for (const op of a.log.ops) { if (!moved.has(op.c)) moved.set(op.c, new Set()); for (const t of op.ticks) Object.keys(t).forEach(k => moved.get(op.c).add(k)); }
     for (const p of a.press) { if (!moved.has(p.c)) moved.set(p.c, new Set()); [...p.during, ...p.after].forEach(k => moved.get(p.c).add(k)); }
-    const rows = [], all = [...a.params.keys()], isFolder = n => all.some(x => x.startsWith(n + '/'));
+    const rows = [], all = [...a.params.keys()], crowded = n => all.some(x => x.startsWith(n + '/') || n.startsWith(x + '/'));
     for (const c of a.controls) {
         const names = paramsOf(c), where = c.p.split('/').slice(1).map(clean).filter(Boolean).join(' › '), row = { where, kind: c.k, value: c.v };
         if (isPage(c) || !names.length) { row.how = 'page'; row.note = names.length ? `Opens a page (sets ${names.join(', ')} while it is open)` : 'Opens a page'; rows.push(row); continue; }
@@ -188,7 +188,7 @@ const report = avatars.map(a => {
             if (!a.params.has(press)) problems.push(`${a.avatar}: ${where} should end up in ${press}, which the avatar does not have`);
             row.seen = !!moved.get(c.p)?.has(press);
         }
-        if (row.how === 'tracked' && shown.some(isFolder)) row.limit = UNLISTED;
+        if (row.how === 'tracked' && shown.some(crowded)) row.limit = UNLISTED;
         rows.push(row);
     }
     return { avatar: a.avatar, controls: a.controls.length, rows };
