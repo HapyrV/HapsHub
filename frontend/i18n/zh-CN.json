@@ -4958,5 +4958,18 @@
   "context_menu.friend.timeline_show": "在时间线显示",
   "network.sharing.title": "共同好友已关闭",
   "network.sharing.body": "你的 VRChat 共同联系设置已关闭,因此 VRChat 不会显示共同好友。开启后,其他人也能看到你们的共同好友。",
-  "network.sharing.enable": "开启"
+  "network.sharing.enable": "开启",
+  "hub.photo_settings.title": "模型设置",
+  "hub.photo_settings.none": "VRChat 没有发送这张照片的设置。VRChat 中的 OSC 打开了吗？",
+  "hub.photo_settings.default": "默认 {value}",
+  "hub.photo_settings.changed": "{count} 项已更改",
+  "hub.photo_settings.off": "关闭",
+  "hub.photo_settings.set_not_used": "{count} 项已设置但未使用",
+  "hub.photo_settings.at_default": "{count} 项为默认值",
+  "hub.photo_settings.partial": "HapsHub 只收到了部分设置，可能有遗漏。",
+  "hub.photo_settings.missing": "VRChat 没有发送此模型的 {count} 项设置：{names}",
+  "hub.photo_settings.nothing_used": "没有开启任何道具",
+  "hub.photo_settings.unused": "未使用：{names}",
+  "hub.photo_settings.hidden": "{count} 个技术数值保存在照片中，但未在此列出。",
+  "hub.set.hub.photo-metadata.settings": "同时写入模型的相机和道具设置（需要在 VRChat 中开启 OSC）"
 }

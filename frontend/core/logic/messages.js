@@ -1204,6 +1204,7 @@ case 'vrcNews':
             case 'hubGroupBanProgress':  onHubGroupBanProgress(payload); break;
             case 'hubGroupBanDone':      onHubGroupBanDone(payload); break;
             case 'hubPhotoMetadata':     onHubPhotoMetadata(payload); break;
+            case 'hubPhotoSettings':     onHubPhotoSettings(payload); break;
             case 'hubHistoryInstances':  onHubHistoryInstances(payload); break;
             case 'hubHistoryAccount':    onHubHistoryAccount(payload); break;
             case 'hubNotesExported':     onHubNotesExported(payload); break;

@@ -4958,5 +4958,18 @@
   "context_menu.friend.timeline_show": "Afficher dans la chronologie",
   "network.sharing.title": "Les amis en commun sont désactivés",
   "network.sharing.body": "Ton réglage VRChat des connexions partagées est désactivé, donc VRChat ne te montre pas les amis en commun. En l'activant, les autres verront aussi vos amis en commun.",
-  "network.sharing.enable": "Activer"
+  "network.sharing.enable": "Activer",
+  "hub.photo_settings.title": "Réglages de l'avatar",
+  "hub.photo_settings.none": "VRChat n'a envoyé aucun réglage pour cette photo. OSC est-il activé dans VRChat ?",
+  "hub.photo_settings.default": "par défaut {value}",
+  "hub.photo_settings.changed": "{count} modifiés",
+  "hub.photo_settings.off": "désactivé",
+  "hub.photo_settings.set_not_used": "{count} réglés, mais non utilisés",
+  "hub.photo_settings.at_default": "{count} par défaut",
+  "hub.photo_settings.partial": "HapsHub n'a reçu qu'une partie des réglages, il peut donc en manquer.",
+  "hub.photo_settings.missing": "VRChat n'a pas envoyé {count} réglages de cet avatar : {names}",
+  "hub.photo_settings.nothing_used": "Aucun gimmick n'était activé",
+  "hub.photo_settings.unused": "Non utilisés : {names}",
+  "hub.photo_settings.hidden": "{count} valeurs techniques sont gardées dans la photo sans être affichées.",
+  "hub.set.hub.photo-metadata.settings": "Enregistrer aussi les réglages de caméra et de gimmicks de votre avatar (OSC doit être activé dans VRChat)"
 }

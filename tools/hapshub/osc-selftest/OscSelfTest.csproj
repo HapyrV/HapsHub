@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\Services\OscService.cs" Link="OscService.cs" />
+    <Compile Include="..\..\..\main\AppInfo.cs" Link="AppInfo.cs" />
+    <Compile Include="..\..\..\Hub\AtomicFile.cs" Link="AtomicFile.cs" />
+    <Using Include="HapsHub.Core" />
+    <Compile Include="..\..\..\Hub\HubPaths.cs" Link="HubPaths.cs" />
+    <Compile Include="..\..\..\Hub\AvatarKnownFacts.cs" Link="AvatarKnownFacts.cs" />
+    <Compile Include="..\..\..\Hub\AvatarSettingsRecorder.cs" Link="AvatarSettingsRecorder.cs" />
+    <Compile Include="..\..\..\Hub\AvatarStateTracker.cs" Link="AvatarStateTracker.cs" />
+    <EmbeddedResource Include="..\..\..\Hub\Data\avatar-states.json" LogicalName="HapsHub.avatar-states.json" />
+    <PackageReference Include="VRChat.OSCQuery" Version="0.0.7" />
+  </ItemGroup>
+</Project>

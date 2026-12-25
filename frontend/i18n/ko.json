@@ -4958,5 +4958,18 @@
   "context_menu.friend.timeline_show": "타임라인에 표시",
   "network.sharing.title": "함께 아는 친구가 꺼져 있습니다",
   "network.sharing.body": "VRChat의 공유 연결 설정이 꺼져 있어 함께 아는 친구를 볼 수 없습니다. 켜면 다른 사람도 함께 아는 친구를 볼 수 있습니다.",
-  "network.sharing.enable": "켜기"
+  "network.sharing.enable": "켜기",
+  "hub.photo_settings.title": "아바타 설정",
+  "hub.photo_settings.none": "VRChat이 이 사진의 설정을 보내지 않았습니다. VRChat에서 OSC가 켜져 있나요?",
+  "hub.photo_settings.default": "기본값 {value}",
+  "hub.photo_settings.changed": "{count}개 변경됨",
+  "hub.photo_settings.off": "꺼짐",
+  "hub.photo_settings.set_not_used": "설정했지만 사용 안 함: {count}개",
+  "hub.photo_settings.at_default": "기본값 그대로: {count}개",
+  "hub.photo_settings.partial": "HapsHub이 설정의 일부만 받아서 빠진 항목이 있을 수 있습니다.",
+  "hub.photo_settings.missing": "VRChat이 이 아바타의 설정 {count}개를 보내지 않았습니다: {names}",
+  "hub.photo_settings.nothing_used": "켜진 기믹이 없었습니다",
+  "hub.photo_settings.unused": "사용 안 함: {names}",
+  "hub.photo_settings.hidden": "기술적인 값 {count}개는 사진에 저장되지만 여기에 표시되지 않습니다.",
+  "hub.set.hub.photo-metadata.settings": "아바타의 카메라와 기믹 설정도 기록 (VRChat에서 OSC를 켜야 함)"
 }

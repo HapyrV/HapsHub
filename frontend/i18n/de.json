@@ -4958,5 +4958,18 @@
   "context_menu.friend.timeline_show": "In Timeline anzeigen",
   "network.sharing.title": "Gemeinsame Freunde sind aus",
   "network.sharing.body": "Deine VRChat-Einstellung für gemeinsame Verbindungen ist aus, daher zeigt VRChat dir keine gemeinsamen Freunde. Wenn du sie einschaltest, sehen auch andere eure gemeinsamen Freunde.",
-  "network.sharing.enable": "Einschalten"
+  "network.sharing.enable": "Einschalten",
+  "hub.photo_settings.title": "Avatar-Einstellungen",
+  "hub.photo_settings.none": "VRChat hat für dieses Foto keine Einstellungen gesendet. Ist OSC in VRChat eingeschaltet?",
+  "hub.photo_settings.default": "Standard {value}",
+  "hub.photo_settings.changed": "{count} geändert",
+  "hub.photo_settings.off": "aus",
+  "hub.photo_settings.set_not_used": "{count} eingestellt, aber nicht benutzt",
+  "hub.photo_settings.at_default": "{count} auf Standard",
+  "hub.photo_settings.partial": "HapsHub hat nur einen Teil der Einstellungen gehört, es können also welche fehlen.",
+  "hub.photo_settings.missing": "VRChat hat {count} Einstellungen dieses Avatars nicht gesendet: {names}",
+  "hub.photo_settings.nothing_used": "Keine Gimmicks waren an",
+  "hub.photo_settings.unused": "Nicht benutzt: {names}",
+  "hub.photo_settings.hidden": "{count} technische Werte stehen im Foto, werden hier aber nicht aufgeführt.",
+  "hub.set.hub.photo-metadata.settings": "Auch die Kamera- und Gimmick-Einstellungen deines Avatars speichern (OSC muss in VRChat an sein)"
 }

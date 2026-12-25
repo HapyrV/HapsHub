@@ -437,7 +437,8 @@ public partial class AppShell
         _core.CustomThemesDir = _customThemesDir;
         _hub = HubHost.Start(HubModules.All(), message => CrashHandler.AddBreadcrumb($"hub: {message}"));
         HookHistoryRecording();
-        _core.WriteScreenshotDetails = (path, selfId, selfName, worldId, people) => WritePhotoMetadata(path, new HapsHub.Core.PhotoMetadata(
+        HookPhotoSettings();
+        _core.WriteScreenshotDetails = (path, selfId, selfName, worldId, people) => WritePhotoMetadata(path, worldId.Length == 0 && people.Count == 0 ? null : new HapsHub.Core.PhotoMetadata(
             "HapsHub", selfId, selfName, worldId, _core.Timeline.ReadHubWorldName(worldId), _logWatcher.CurrentLocation ?? "",
             people.Select(p => new HapsHub.Core.PhotoPerson(p.Item1, p.Item2)).ToList()));
         StartCrashRejoinWatch();

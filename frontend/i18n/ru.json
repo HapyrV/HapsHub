@@ -4962,5 +4962,18 @@
   "context_menu.friend.timeline_show": "Показывать в ленте",
   "network.sharing.title": "Общие друзья отключены",
   "network.sharing.body": "Настройка общих связей в VRChat выключена, поэтому VRChat не показывает общих друзей. Если включить её, другие тоже увидят ваших общих друзей.",
-  "network.sharing.enable": "Включить"
+  "network.sharing.enable": "Включить",
+  "hub.photo_settings.title": "Настройки аватара",
+  "hub.photo_settings.none": "VRChat не прислал настройки для этого фото. Включён ли OSC в VRChat?",
+  "hub.photo_settings.default": "по умолчанию {value}",
+  "hub.photo_settings.changed": "изменено: {count}",
+  "hub.photo_settings.off": "выкл.",
+  "hub.photo_settings.set_not_used": "задано, но не используется: {count}",
+  "hub.photo_settings.at_default": "по умолчанию: {count}",
+  "hub.photo_settings.partial": "HapsHub получил только часть настроек, поэтому некоторых может не хватать.",
+  "hub.photo_settings.missing": "VRChat не прислал настройки этого аватара ({count}): {names}",
+  "hub.photo_settings.nothing_used": "Гиммики не были включены",
+  "hub.photo_settings.unused": "Не использовались: {names}",
+  "hub.photo_settings.hidden": "Технические значения ({count}) хранятся в фото, но здесь не показаны.",
+  "hub.set.hub.photo-metadata.settings": "Также записывать настройки камеры и гиммиков аватара (в VRChat нужен включённый OSC)"
 }

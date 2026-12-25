@@ -27,6 +27,52 @@ public class ChatboxController : IDisposable
         _core.OnChatboxPauseRequest = ms => _chatbox?.PauseDirectSend(ms);
     }
 
+    // The OSC page and the photo recorder share one OscService. Each can come and go without stopping the other.
+    private readonly object _oscLock = new();
+    private bool _oscRecording;
+    private bool _oscPage;
+    private bool _oscClosed;
+
+    private OscService EnsureOsc()
+    {
+        lock (_oscLock) return _osc ??= new OscService(s => Invoke(() => _core.SendToJS("log", new { msg = s, color = "sec" })));
+    }
+
+    /// <summary>Listens for the photo recorder, without taking port 9001 from other apps. Fine to call again.</summary>
+    public bool StartRecording(Action<string, object, DateTime> onValue, Action<string, DateTime> onAvatar)
+    {
+        lock (_oscLock)
+        {
+            if (_oscClosed) return false;
+            var osc = EnsureOsc();
+            osc.SetRecorder(onValue, onAvatar);
+            _oscRecording = true;
+            return osc.Start(shared: false);
+        }
+    }
+
+    public void StopRecording()
+    {
+        lock (_oscLock)
+        {
+            _oscRecording = false;
+            _osc?.SetRecorder(null, null);
+            if (!_oscPage) _osc?.Stop();
+        }
+    }
+
+    private void DisconnectOscPage()
+    {
+        lock (_oscLock)
+        {
+            _oscPage = false;
+            _osc?.SetParamCallback(null);
+            _osc?.SetAvatarChangeCallback(null);
+            if (_oscRecording) _osc?.StopShared();
+            else _osc?.Stop();
+        }
+    }
+
     // Message Handler
 
     public void HandleMessage(string action, JObject msg)
@@ -177,8 +223,8 @@ public class ChatboxController : IDisposable
 
             case "oscConnect":
                 {
-                    _osc ??= new OscService(s => Invoke(() => _core.SendToJS("log", new { msg = s, color = "sec" })));
-                    _osc.SetParamCallback(QueueOscParam);
+                    EnsureOsc();
+                    _osc!.SetParamCallback(QueueOscParam);
                     StartOscFlushTimer();
                     _osc.SetAvatarChangeCallback((avatarId, paramDefs) => {
                         try
@@ -189,6 +235,7 @@ public class ChatboxController : IDisposable
                         catch (Exception ex) { CrashHandler.WriteEntry("Osc.SetAvatarChangeCallback", ex); }
                     });
                     bool oscOk = _osc.Start();
+                    _oscPage = oscOk;
                     _core.SendToJS("oscState", new { connected = oscOk });
                     if (oscOk)
                     {
@@ -217,7 +264,7 @@ public class ChatboxController : IDisposable
                 break;
 
             case "oscDisconnect":
-                _osc?.Stop();
+                DisconnectOscPage();
                 StopOscFlushTimer();
                 _core.SendToJS("oscState", new { connected = false });
                 break;
@@ -226,26 +273,26 @@ public class ChatboxController : IDisposable
                 {
                     var pName = msg["name"]?.ToString() ?? "";
                     var pType = msg["type"]?.ToString() ?? "";
-                    _osc ??= new OscService(s => Invoke(() => _core.SendToJS("log", new { msg = s, color = "sec" })));
+                    EnsureOsc();
                     if (!string.IsNullOrEmpty(pName))
                     {
-                        if (pType == "bool") _osc.SendBool(pName, msg["value"]?.Value<bool>() ?? false);
-                        else if (pType == "float") _osc.SendFloat(pName, msg["value"]?.Value<float>() ?? 0f);
-                        else if (pType == "int") _osc.SendInt(pName, msg["value"]?.Value<int>() ?? 0);
+                        if (pType == "bool") _osc!.SendBool(pName, msg["value"]?.Value<bool>() ?? false);
+                        else if (pType == "float") _osc!.SendFloat(pName, msg["value"]?.Value<float>() ?? 0f);
+                        else if (pType == "int") _osc!.SendInt(pName, msg["value"]?.Value<int>() ?? 0);
                     }
                 }
                 break;
 
             case "oscSendRaw":
                 {
-                    _osc ??= new OscService(s => Invoke(() => _core.SendToJS("log", new { msg = s, color = "sec" })));
+                    EnsureOsc();
                     var address = msg["address"]?.ToString() ?? "";
                     var pType   = msg["type"]?.ToString() ?? "";
                     if (!string.IsNullOrEmpty(address))
                     {
-                        if (pType == "float") _osc.SendRawFloat(address, msg["value"]?.Value<float>() ?? 0f);
-                        else if (pType == "bool") _osc.SendRawBool(address, msg["value"]?.Value<bool>() ?? false);
-                        else if (pType == "int") _osc.SendRawInt(address, msg["value"]?.Value<int>() ?? 0);
+                        if (pType == "float") _osc!.SendRawFloat(address, msg["value"]?.Value<float>() ?? 0f);
+                        else if (pType == "bool") _osc!.SendRawBool(address, msg["value"]?.Value<bool>() ?? false);
+                        else if (pType == "int") _osc!.SendRawInt(address, msg["value"]?.Value<int>() ?? 0);
                     }
                 }
                 break;
@@ -530,8 +577,12 @@ public class ChatboxController : IDisposable
         _weather?.Dispose();
         _chatbox?.Dispose();
         _chatbox = null;
-        _osc?.Dispose();
-        _osc = null;
+        lock (_oscLock)
+        {
+            _oscClosed = true;
+            _osc?.Dispose();
+            _osc = null;
+        }
     }
 
     // Photino compatibility shim

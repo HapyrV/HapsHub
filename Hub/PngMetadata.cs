@@ -16,6 +16,7 @@ public sealed class PhotoMetadataModule : IHubModule
 {
     public const string ModuleId = "hub.photo-metadata";
     private const string WriteKey = "write";
+    private const string SettingsKey = "settings";
     private HubModuleContext? _context;
 
     public string Id => ModuleId;
@@ -24,19 +25,30 @@ public sealed class PhotoMetadataModule : IHubModule
     public IReadOnlyList<HubSettingDefinition> Settings { get; } = new[]
     {
         new HubSettingDefinition(WriteKey, "Write the world and people into new screenshots, the way VRCX does", HubSettingKind.Toggle, "false"),
+        new HubSettingDefinition(SettingsKey, "Also write your avatar's camera and gimmick settings (needs OSC on in VRChat)", HubSettingKind.Toggle, "true"),
     };
 
     public bool WriteEnabled => string.Equals(_context?.GetSetting(WriteKey), "true", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether new screenshots also get the avatar's settings. Only while details are written at all.</summary>
+    public bool SettingsEnabled => WriteEnabled && string.Equals(_context?.GetSetting(SettingsKey), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>One of the switches was changed, or the module started or stopped.</summary>
+    public event Action? Changed;
+
+    public void OnSettingChanged(string key, string value) => Changed?.Invoke();
+
     public Task StartAsync(HubModuleContext context, CancellationToken cancellationToken)
     {
         _context = context;
+        Changed?.Invoke();
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
         _context = null;
+        Changed?.Invoke();
         return Task.CompletedTask;
     }
 }

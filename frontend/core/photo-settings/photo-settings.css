@@ -1,0 +1,26 @@
+/* The avatar settings of a photo. Used by HapsHub's photo window and, as a copy, by the Eagle plugin: the app's theme
+   colors win where there are any, otherwise it's Retroma Matcha. Each gimmick brings its own color in --ps. */
+.ps-panel { --ps-tx: var(--tx1, #b4cbe2); --ps-dim: var(--tx2, #96b1cd); --ps-faint: var(--tx3, #7491ae); display: flex; flex-direction: column; gap: 10px; color: var(--ps-tx); font-size: calc(12px + var(--fs-off, 0px)); }
+.ps-avatar { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ps-used { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-used span { padding: 2px 9px; border-radius: 99px; color: var(--ps); background: color-mix(in srgb, var(--ps) 16%, transparent); }
+.ps-used em { color: var(--ps-dim); font-style: normal; }
+.ps-group { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ps) 6%, transparent); }
+.ps-group > header { display: flex; align-items: center; gap: 7px; padding-bottom: 4px; }
+.ps-group > header i { width: 8px; height: 8px; border-radius: 50%; background: var(--ps); flex: none; }
+.ps-group > header b { color: var(--ps); flex: 1; }
+.ps-group > header span { color: var(--ps-faint); }
+.ps-off > header i { background: none; border: 1.5px solid var(--ps); }
+.ps-section { margin-top: 8px; padding-bottom: 2px; color: var(--ps-faint); }
+.ps-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; line-height: 1.35; }
+.ps-label { color: var(--ps-dim); overflow-wrap: anywhere; }
+.ps-value { text-align: right; max-width: 62%; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ps-value small { display: block; color: var(--ps-faint); font-size: .88em; }
+.ps-unsure { color: #edcc48; }
+.ps-swatch { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; box-shadow: 0 0 0 1px rgb(255 255 255 / .18); }
+.ps-fold > summary { padding: 4px 0; color: var(--ps-faint); cursor: pointer; }
+.ps-fold > summary:hover { color: var(--ps-tx); }
+.ps-fold > summary:focus-visible { outline: 2px solid var(--accent, #2196f3); outline-offset: 2px; border-radius: 4px; }
+.ps-unused > .ps-group { margin-top: 6px; }
+.ps-note { margin: 0; color: var(--ps-faint); line-height: 1.4; }
+.ps-warn { color: #edcc48; }

@@ -49,39 +49,90 @@ namespace VRCNext
         }
         private Action<string, object, string>? _onParam;
         private Action<string, List<OscParamDef>>? _onAvatarChange;
+        private Action<string, object, DateTime>? _onValue;
+        private Action<string, DateTime>? _onAvatar;
+        private readonly HapsHub.Core.OscPortGate _gate = new();
+        private readonly object _startLock = new();
 
         public OscService(Action<string> log) { _log = log; }
 
-        public void SetParamCallback(Action<string, object, string> cb) => _onParam = cb;
-        public void SetAvatarChangeCallback(Action<string, List<OscParamDef>> cb) => _onAvatarChange = cb;
+        public void SetParamCallback(Action<string, object, string>? cb) => _onParam = cb;
+        public void SetAvatarChangeCallback(Action<string, List<OscParamDef>>? cb) => _onAvatarChange = cb;
 
-        public bool Start()
+        /// <summary>Hears every value and avatar change the moment it comes in, with its time.</summary>
+        public void SetRecorder(Action<string, object, DateTime>? onValue, Action<string, DateTime>? onAvatar)
         {
-            if (_running) return true;
+            _onValue = onValue;
+            _onAvatar = onAvatar;
+        }
+
+        /// <param name="shared">
+        /// Also listen on 9001. Other OSC apps want that port too, so the recorder, which runs all the time, goes
+        /// without it: VRChat finds HapsHub's own port by itself.
+        /// </param>
+        public bool Start(bool shared = true)
+        {
+            lock (_startLock)
+            {
+                if (!_running) return StartAll(shared);
+                return !shared || _receiver != null || OpenShared();
+            }
+        }
+
+        private bool OpenShared()
+        {
+            var receiver = new UdpClient();
             try
             {
-                _receiver = new UdpClient();
-                _receiver.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                _receiver.Client.Bind(new IPEndPoint(IPAddress.Any, VRC_LISTEN_PORT));
-                _sender = new UdpClient();
+                receiver.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                receiver.Client.Bind(new IPEndPoint(IPAddress.Any, VRC_LISTEN_PORT));
+            }
+            catch (Exception ex)
+            {
+                _log($"[OSC] Port {VRC_LISTEN_PORT} unavailable: {ex.Message}");
+                receiver.Close();
+                return false;
+            }
+            _receiver = receiver;
+            _ = ReceiveLoopAsync(receiver, false, _cts!.Token);
+            return true;
+        }
+
+        /// <summary>Lets go of 9001 but keeps listening on HapsHub's own port.</summary>
+        public void StopShared()
+        {
+            lock (_startLock)
+            {
+                _receiver?.Close();
+                _receiver = null;
+            }
+        }
+
+        private bool StartAll(bool shared)
+        {
+            try
+            {
+                _gate.Reset();
                 _cts = new CancellationTokenSource();
+                if (shared && !OpenShared()) return false;
+                _sender = new UdpClient();
                 _running = true;
-                _ = ReceiveLoopAsync(_receiver, _cts.Token);
 
                 try
                 {
                     _receiverAdvertised = new UdpClient(new IPEndPoint(IPAddress.Any, 0));
                     _oscReceivePort = ((IPEndPoint)_receiverAdvertised.Client.LocalEndPoint!).Port;
-                    _ = ReceiveLoopAsync(_receiverAdvertised, _cts.Token);
+                    _ = ReceiveLoopAsync(_receiverAdvertised, true, _cts.Token);
                 }
                 catch (Exception ex)
                 {
                     _log($"[OSC] Dedicated receive port unavailable: {ex.Message}");
                     _receiverAdvertised?.Close(); _receiverAdvertised = null;
                     _oscReceivePort = VRC_LISTEN_PORT;
+                    if (_receiver == null && !OpenShared()) { Stop(); return false; }
                 }
 
-                _log($"[OSC] Listening on :{VRC_LISTEN_PORT} and :{_oscReceivePort}, sending to :{VRC_SEND_PORT}");
+                _log($"[OSC] Listening on {(_receiver != null ? $":{VRC_LISTEN_PORT} and " : "")}:{_oscReceivePort}, sending to :{VRC_SEND_PORT}");
                 StartOscQuery();
                 return true;
             }
@@ -115,6 +166,7 @@ namespace VRCNext
 
         private async Task HandleAvatarChangeAsync(string avatarId)
         {
+            if (_onAvatarChange == null && _onParam == null) return;
             try
             {
                 await Task.Delay(400);
@@ -154,6 +206,8 @@ namespace VRCNext
                     .AdvertiseOSC()
                     .AdvertiseOSCQuery()
                     .Build();
+                // VRChat only sends to apps that list something it can send.
+                _oscQuery.AddEndpoint("/avatar/change", "s", Attributes.AccessValues.WriteOnly);
                 _oscQuery.RefreshServices();
                 _log($"[OSC] OSCQuery advertising as 'HapsHub' (osc :{_oscReceivePort}, query :{_oscQueryTcpPort})");
             }
@@ -164,22 +218,24 @@ namespace VRCNext
             }
         }
 
-        private async Task ReceiveLoopAsync(UdpClient client, CancellationToken ct)
+        private async Task ReceiveLoopAsync(UdpClient client, bool ownPort, CancellationToken ct)
         {
             while (!ct.IsCancellationRequested)
             {
                 try
                 {
                     var result = await client.ReceiveAsync(ct);
-                    ParseOscMessage(result.Buffer);
+                    var now = DateTime.Now;
+                    if (_gate.Accept(ownPort, now)) ParseOscMessage(result.Buffer, now);
                 }
                 catch (OperationCanceledException) { break; }
                 catch (ObjectDisposedException) { break; }
+                catch (SocketException) when (client.Client == null) { break; } // Closed while waiting.
                 catch (Exception ex) { _log($"[OSC] Receive error: {ex.Message}"); }
             }
         }
 
-        private void ParseOscMessage(byte[] data)
+        private void ParseOscMessage(byte[] data, DateTime at)
         {
             try
             {
@@ -199,6 +255,7 @@ namespace VRCNext
                             if (avatarId == _lastChangeId && now - _lastChangeTicks < 2000) return;
                             _lastChangeId = avatarId;
                             _lastChangeTicks = now;
+                            _onAvatar?.Invoke(avatarId, at);
                             _ = HandleAvatarChangeAsync(avatarId);
                         }
                     }
@@ -252,6 +309,7 @@ namespace VRCNext
                         return;
                 }
 
+                _onValue?.Invoke(paramName, value, at);
                 _onParam?.Invoke(paramName, value, typeName);
             }
             catch (Exception ex) { _log($"[OSC] Parse error: {ex.Message}"); }
@@ -615,7 +673,11 @@ namespace VRCNext
             return live.Count > 0;
         }
 
-        private async Task<List<(string name, object value, string type)>?> ReadOscQueryAsync(TimeSpan timeout)
+        private async Task<List<(string name, object value, string type)>?> ReadOscQueryAsync(TimeSpan timeout) =>
+            (await ReadLiveAsync(timeout))?.Values;
+
+        /// <summary>Every value the worn avatar has now, and its id when VRChat gives it. Null when VRChat can't be reached.</summary>
+        public async Task<(string AvatarId, List<(string name, object value, string type)> Values)?> ReadLiveAsync(TimeSpan timeout)
         {
             if (_oscQuery == null) return null;
             try
@@ -623,7 +685,7 @@ namespace VRCNext
                 var vrc = await ResolveVrchatEndpointAsync(timeout);
                 if (vrc == null)
                 {
-                    _log("[OSC] OSCQuery: no VRChat service found on the network (mDNS blocked, OSC off, or older VRChat)");
+                    LogSend("query-none", "[OSC] OSCQuery: no VRChat service found on the network (mDNS blocked, OSC off, or older VRChat)");
                     return null;
                 }
 
@@ -631,13 +693,14 @@ namespace VRCNext
                 if (tree == null) { _vrcEndpoint = null; return null; }
 
                 var list = new List<(string, object, string)>();
-                WalkOscQueryParams(tree, (name, value, type) => list.Add((name, value, type)));
-                _log($"[OSC] OSCQuery: {list.Count} live params from {vrc.Value.name} ({vrc.Value.address}:{vrc.Value.port})");
-                return list;
+                var avatarId = "";
+                WalkOscQueryParams(tree, (name, value, type) => list.Add((name, value, type)), id => avatarId = id);
+                LogSend("query-live", $"[OSC] OSCQuery: {list.Count} live params from {vrc.Value.name} ({vrc.Value.address}:{vrc.Value.port})");
+                return (avatarId, list);
             }
             catch (Exception ex)
             {
-                _log($"[OSC] OSCQuery read failed: {ex.Message}");
+                LogSend("query-failed", $"[OSC] OSCQuery read failed: {ex.Message}");
                 _vrcEndpoint = null;
                 return null;
             }
@@ -664,7 +727,7 @@ namespace VRCNext
             return null;
         }
 
-        private static void WalkOscQueryParams(OSCQueryNode node, Action<string, object, string> onParam)
+        private static void WalkOscQueryParams(OSCQueryNode node, Action<string, object, string> onParam, Action<string> onAvatar)
         {
             if (node.Contents == null) return;
             foreach (var child in node.Contents.Values)
@@ -678,7 +741,8 @@ namespace VRCNext
                     var (value, type) = MapOscQueryValue(child.OscType, child.Value);
                     if (type != null) onParam(name, value, type);
                 }
-                WalkOscQueryParams(child, onParam);
+                else if (path == "/avatar/change" && child.Value is { Length: > 0 } worn && worn[0]?.ToString() is { Length: > 0 } id) onAvatar(id);
+                WalkOscQueryParams(child, onParam, onAvatar);
             }
         }
 

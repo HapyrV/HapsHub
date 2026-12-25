@@ -1206,6 +1206,8 @@ function openPhotoDetail(target) {
         x._hubMetaAsked = true;
         sendToCS({ action: 'hubPhotoMetadata', path: x.path });
     }
+    // Asked again until found: a photo opened right away may not have its settings yet.
+    if (x.path && !x.remote && !x._hubSettings && /\.png$/i.test(x.path)) sendToCS({ action: 'hubPhotoSettings', path: x.path });
 
     _photoState.item = x;
     _photoState.scale = 1;
@@ -1550,7 +1552,18 @@ function _photoBuildInfoPaneContent(x) {
         ${_tlInfoCard(esc(t('library.detail.info', 'Info')), infoRows)}
         ${_photoBuildRatingCard(x)}
         ${_photoBuildUserTagsCard(x)}
+        ${_photoBuildSettingsCard(x)}
         ${playersHtml}`;
+}
+
+/** The avatar's gimmick settings from when the photo was taken, if its file has them. */
+function _photoBuildSettingsCard(x) {
+    if (!x._hubSettings) return '';
+    const avatar = x._hubSettings.avatar?.name;
+    return `<div class="fd-info-card photo-detail-settings-card">
+            <div class="fd-group-rep-label">${esc(t('hub.photo_settings.title', 'Avatar settings'))}${avatar ? `<span class="ps-avatar">${esc(avatar)}</span>` : ''}</div>
+            ${PhotoSettings.render(x._hubSettings, { t })}
+        </div>`;
 }
 
 function _photoBuildUserTagsCard(x) {
@@ -2050,6 +2063,14 @@ function copyToClipboard(_url, path, type) {
 }
 
 // A picture HapsHub didn't see being taken can still say where it was and who was there.
+function onHubPhotoSettings(payload) {
+    if (!payload.found) return;
+    const item = libraryFiles.find(file => file.path === payload.path) || _photoNavCache[payload.path];
+    if (!item) return;
+    item._hubSettings = payload.data;
+    _photoRefreshInfoPaneIfShowing(payload.path);
+}
+
 function onHubPhotoMetadata(payload) {
     if (!payload.found) return;
     const item = libraryFiles.find(file => file.path === payload.path) || _photoNavCache[payload.path];

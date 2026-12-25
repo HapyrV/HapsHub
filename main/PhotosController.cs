@@ -763,7 +763,11 @@ public class PhotosController
 
             // Don't create an empty record; it would poison the cache and prevent
             // re-snapshot on subsequent library loads when VRChat data becomes available.
-            if (string.IsNullOrEmpty(wid) && players.Count == 0) return;
+            if (string.IsNullOrEmpty(wid) && players.Count == 0)
+            {
+                _core.WriteScreenshotDetails?.Invoke(filePath, "", "", "", new());
+                return;
+            }
 
             _core.PhotoPlayersStore.RecordPhoto(fileName, players, wid);
             _core.PhotoPlayersStore.Save();

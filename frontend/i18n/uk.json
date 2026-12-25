@@ -4964,5 +4964,18 @@
   "context_menu.friend.timeline_show": "Показувати у стрічці",
   "network.sharing.title": "Спільних друзів вимкнено",
   "network.sharing.body": "Налаштування спільних зв'язків у VRChat вимкнено, тому VRChat не показує спільних друзів. Якщо ввімкнути його, інші теж бачитимуть ваших спільних друзів.",
-  "network.sharing.enable": "Увімкнути"
+  "network.sharing.enable": "Увімкнути",
+  "hub.photo_settings.title": "Налаштування аватара",
+  "hub.photo_settings.none": "VRChat не надіслав налаштувань для цього фото. Чи ввімкнено OSC у VRChat?",
+  "hub.photo_settings.default": "типово {value}",
+  "hub.photo_settings.changed": "змінено: {count}",
+  "hub.photo_settings.off": "вимк.",
+  "hub.photo_settings.set_not_used": "задано, але не використовується: {count}",
+  "hub.photo_settings.at_default": "типові: {count}",
+  "hub.photo_settings.partial": "HapsHub отримав лише частину налаштувань, тож деяких може бракувати.",
+  "hub.photo_settings.missing": "VRChat не надіслав налаштування цього аватара ({count}): {names}",
+  "hub.photo_settings.nothing_used": "Жоден гімік не був увімкнений",
+  "hub.photo_settings.unused": "Не використовувалися: {names}",
+  "hub.photo_settings.hidden": "Технічні значення ({count}) зберігаються у фото, але тут не показані.",
+  "hub.set.hub.photo-metadata.settings": "Також записувати налаштування камери та гіміків аватара (у VRChat має бути ввімкнений OSC)"
 }

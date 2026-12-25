@@ -4958,5 +4958,18 @@
   "context_menu.friend.timeline_show": "タイムラインに表示",
   "network.sharing.title": "共通のフレンドがオフです",
   "network.sharing.body": "VRChatの共通のつながりの設定がオフのため、共通のフレンドが表示されません。オンにすると、他の人にも共通のフレンドが表示されます。",
-  "network.sharing.enable": "オンにする"
+  "network.sharing.enable": "オンにする",
+  "hub.photo_settings.title": "アバター設定",
+  "hub.photo_settings.none": "この写真の設定はVRChatから送られませんでした。VRChatでOSCはオンですか？",
+  "hub.photo_settings.default": "初期値 {value}",
+  "hub.photo_settings.changed": "{count} 件変更",
+  "hub.photo_settings.off": "オフ",
+  "hub.photo_settings.set_not_used": "設定済みだが未使用: {count} 件",
+  "hub.photo_settings.at_default": "初期値のまま: {count} 件",
+  "hub.photo_settings.partial": "HapsHubは設定の一部しか受け取れなかったため、抜けている項目があるかもしれません。",
+  "hub.photo_settings.missing": "このアバターの設定のうち {count} 件がVRChatから送られませんでした: {names}",
+  "hub.photo_settings.nothing_used": "オンのギミックはありませんでした",
+  "hub.photo_settings.unused": "未使用: {names}",
+  "hub.photo_settings.hidden": "技術的な値 {count} 件は写真に保存されていますが、ここには表示していません。",
+  "hub.set.hub.photo-metadata.settings": "アバターのカメラとギミックの設定も書き込む（VRChatでOSCをオンにする必要があります）"
 }

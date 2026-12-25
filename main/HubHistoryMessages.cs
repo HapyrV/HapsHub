@@ -82,17 +82,20 @@ public partial class AppShell
     }
 
     /// <summary>Called once a new screenshot's people are known. The game may still hold the file, so it waits and retries.</summary>
-    internal void WritePhotoMetadata(string path, PhotoMetadata metadata)
+    /// <param name="metadata">Null when nothing is known about the world and people. The avatar's settings still go in.</param>
+    internal void WritePhotoMetadata(string path, PhotoMetadata? metadata)
     {
         if (!HubModules.PhotoMetadata.WriteEnabled || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return;
         _ = Task.Run(async () =>
         {
+            var settings = await PhotoSettingsForAsync(path);
+            if (metadata == null && settings == null) return;
             for (var attempt = 0; attempt < 4; attempt++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2 + attempt * 2));
                 try
                 {
-                    PngMetadata.Write(path, metadata);
+                    PngMetadata.Write(path, metadata, settings);
                     return;
                 }
                 catch (IOException) { /* Still in use. */ }
@@ -136,6 +139,11 @@ public partial class AppShell
             case "hubPhotoMetadata":
                 var photoPath = msg["path"]?.ToString() ?? "";
                 _ = Task.Run(() => SendPhotoMetadata(photoPath));
+                return true;
+
+            case "hubPhotoSettings":
+                var settingsPath = msg["path"]?.ToString() ?? "";
+                _ = Task.Run(() => SendPhotoSettings(settingsPath));
                 return true;
 
             case "hubHistoryAccount":

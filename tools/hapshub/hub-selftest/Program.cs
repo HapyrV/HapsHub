@@ -1177,6 +1177,55 @@ await Check("avatar settings: a photo gets the values from when it was taken, no
     return Task.CompletedTask;
 });
 
+await Check("avatar settings: a new world puts what the avatar keeps inside back at rest, older photos keep theirs", () =>
+{
+    var t = new DateTime(2026, 12, 25, 5, 0, 0);
+    var recorder = new AvatarSettingsRecorder(_ => new AvatarStateTracker(AvatarStateRules.Shipped));
+    Assert(recorder.NeedsRead && recorder.Worn.AvatarId == "", "nothing worn yet");
+    recorder.WorldChanged(t);
+    Assert(recorder.At(t) == null, "a world without an avatar is nothing");
+    recorder.AvatarChanged("avtr_a", t);
+    recorder.Sync("avtr_a", new Dictionary<string, object> { ["VRCLFeatureToggle"] = 0, ["Zoom"] = 0.2f }, t, t.AddSeconds(1));
+    Assert(!recorder.NeedsRead, "read once");
+    recorder.Set("VRCLFeatureToggle", 14, t.AddSeconds(5));
+    recorder.Set("VRCLFeatureToggle", 0, t.AddSeconds(5.2));
+    recorder.WorldChanged(t.AddSeconds(20));
+    Assert(recorder.NeedsRead && recorder.Worn == ("avtr_a", t.AddSeconds(20)), "the new world needs a read");
+    Assert(recorder.At(t.AddSeconds(10))!.States["vrclens.stabilizer"].Single() == "straight", "the photo from the old world");
+    Assert(recorder.At(t.AddSeconds(25))! is var shot && shot.States["vrclens.stabilizer"].Single() == "on" && shot.Values["Zoom"].Equals(0.2f) && shot.Read == "full", "the new world");
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: a message that comes in on both ports counts once", () =>
+{
+    var t = new DateTime(2026, 12, 25, 5, 0, 0);
+    var gate = new OscPortGate();
+    Assert(gate.Accept(false, t), "9001 alone from the start");
+    Assert(gate.Accept(true, t.AddSeconds(1)) && !gate.Accept(false, t.AddSeconds(1)), "the own port wins");
+    // After a long silence 9001 may be read first: it still has to wait.
+    Assert(!gate.Accept(false, t.AddSeconds(60)) && gate.Accept(true, t.AddSeconds(60.1)), "after a pause");
+    Assert(!gate.Accept(false, t.AddSeconds(70)) && !gate.Accept(false, t.AddSeconds(71)) && gate.Accept(false, t.AddSeconds(72)), "the own port went quiet for good");
+    gate.Reset();
+    Assert(gate.Accept(false, t.AddSeconds(73)), "a new start");
+    return Task.CompletedTask;
+});
+
+await Check("avatar settings: the photo names settings VRChat didn't report, but only after a full read", () =>
+{
+    var file = Path.Combine(Fresh("known"), AvatarKnownFacts.FileName);
+    Assert(AvatarKnownFacts.Entry(file, "avtr_a") == null, "no file");
+    File.WriteAllText(file, """{"avtr_a":{"name":"Test","expect":["VirtualLens2 Zoom","Lost one"],"defaults":{"x":1}}}""");
+    var entry = AvatarKnownFacts.Entry(file, "avtr_a");
+    var full = new AvatarSnapshot("avtr_a", "", default, "full", new Dictionary<string, object> { ["VirtualLens2_Zoom"] = 0.5f }, new Dictionary<string, IReadOnlyList<string>>());
+    var known = AvatarKnownFacts.ForPhoto(entry, full)!;
+    Assert(known["missing"]!.AsArray().Single()!.ToString() == "Lost one" && known["defaults"]!["x"]!.GetValue<int>() == 1 && !known.ContainsKey("expect"), "facts");
+    Assert(!AvatarKnownFacts.ForPhoto(entry, full with { Read = "partial" })!.ContainsKey("missing") && AvatarKnownFacts.ForPhoto(null, full) == null, "partial and unknown");
+    Assert(AvatarSettingsRecorder.ToJson(full, known).Contains("\"known\":{") && AvatarKnownFacts.Entry(file, "avtr_b") == null, "entry");
+    File.WriteAllText(file, "broken");
+    Assert(AvatarKnownFacts.Entry(file, "avtr_a") == null, "a broken file must not stop a photo");
+    return Task.CompletedTask;
+});
+
 await Check("avatar settings: written into a photo beside the world and people, and read back whole", () =>
 {
     var path = Path.Combine(Fresh("png-settings"), "VRChat_test.png");

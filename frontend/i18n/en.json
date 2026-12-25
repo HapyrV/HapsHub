@@ -4968,5 +4968,18 @@
   "context_menu.friend.timeline_show": "Show in Timeline",
   "network.sharing.title": "Mutual friends are off",
   "network.sharing.body": "Your VRChat setting Shared Connections is off, so VRChat won't tell you who your friends have in common. Turning it on also lets others see your mutual friends.",
-  "network.sharing.enable": "Turn on"
+  "network.sharing.enable": "Turn on",
+  "hub.photo_settings.title": "Avatar settings",
+  "hub.photo_settings.none": "VRChat sent no settings for this photo. Is OSC turned on in VRChat?",
+  "hub.photo_settings.default": "default {value}",
+  "hub.photo_settings.changed": "{count} changed",
+  "hub.photo_settings.off": "off",
+  "hub.photo_settings.set_not_used": "{count} set, but not used",
+  "hub.photo_settings.at_default": "{count} at default",
+  "hub.photo_settings.partial": "HapsHub only heard part of the settings, so some may be missing.",
+  "hub.photo_settings.missing": "VRChat did not send {count} settings this avatar has: {names}",
+  "hub.photo_settings.nothing_used": "No gimmicks were on",
+  "hub.photo_settings.unused": "Not used: {names}",
+  "hub.photo_settings.hidden": "{count} technical values are kept in the photo but not listed.",
+  "hub.set.hub.photo-metadata.settings": "Also write your avatar's camera and gimmick settings (needs OSC on in VRChat)"
 }

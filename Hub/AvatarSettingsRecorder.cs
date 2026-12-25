@@ -30,6 +30,7 @@ public sealed class AvatarSettingsRecorder
         public DateTime Start;
         public DateTime? End;
         public DateTime? FullAt;
+        public bool NeedsRead = true;
         public readonly Dictionary<string, object> Values = new();
         public readonly Dictionary<string, DateTime> ChangedAt = new();
         public readonly List<(DateTime At, string Name, object? Old)> Changes = new();
@@ -48,6 +49,41 @@ public sealed class AvatarSettingsRecorder
             _sessions.Add(new Session { AvatarId = avatarId, Start = at, Tracker = _trackerFor(avatarId) });
             _sessions[^1].Tracker?.Start(at, fresh: true);
         }
+    }
+
+    /// <summary>
+    /// The avatar loads again in a new world: it keeps its values, but what it holds inside is back at rest. Some values
+    /// may start over too, so they need another read.
+    /// </summary>
+    public void WorldChanged(DateTime at)
+    {
+        lock (_lock)
+        {
+            if (_sessions.Count == 0) return;
+            var last = _sessions[^1];
+            last.End = at;
+            var session = new Session { AvatarId = last.AvatarId, Start = at, FullAt = last.FullAt, Tracker = last.AvatarId.Length > 0 ? _trackerFor(last.AvatarId) : null };
+            session.Tracker?.Start(at, fresh: true);
+            foreach (var (name, value) in last.Values)
+            {
+                session.Values[name] = value;
+                session.Tracker?.Set(name, Number(value), at);
+            }
+            _sessions.RemoveAll(s => s.End is { } end && at - end > Keep);
+            _sessions.Add(session);
+        }
+    }
+
+    /// <summary>The worn avatar, as far as VRChat has said, and since when.</summary>
+    public (string AvatarId, DateTime Since) Worn
+    {
+        get { lock (_lock) return _sessions.Count > 0 ? (_sessions[^1].AvatarId, _sessions[^1].Start) : ("", DateTime.MinValue); }
+    }
+
+    /// <summary>True until every value was read since the avatar last loaded.</summary>
+    public bool NeedsRead
+    {
+        get { lock (_lock) return _sessions.Count == 0 || _sessions[^1].NeedsRead; }
     }
 
     public void Set(string name, object value, DateTime at)
@@ -73,6 +109,7 @@ public sealed class AvatarSettingsRecorder
                 session.Tracker?.Set(name, Number(value), at);
             }
             session.FullAt ??= at;
+            session.NeedsRead = false;
         }
     }
 
@@ -143,7 +180,8 @@ public sealed class AvatarSettingsRecorder
 
     // ---- The entry in the photo ----
 
-    public static string ToJson(AvatarSnapshot snapshot)
+    /// <param name="known">What is only true for this avatar, from <see cref="AvatarKnownFacts"/>.</param>
+    public static string ToJson(AvatarSnapshot snapshot, JsonObject? known = null)
     {
         var values = new JsonObject();
         foreach (var (name, value) in snapshot.Values.OrderBy(v => v.Key, StringComparer.Ordinal))
@@ -159,7 +197,7 @@ public sealed class AvatarSettingsRecorder
         var states = new JsonObject();
         foreach (var (name, options) in snapshot.States.OrderBy(s => s.Key, StringComparer.Ordinal))
             states[name] = options.Count == 1 ? JsonValue.Create(options[0]) : new JsonArray(options.Select(o => (JsonNode)JsonValue.Create(o)!).ToArray());
-        return new JsonObject
+        var entry = new JsonObject
         {
             ["application"] = "HapsHub",
             ["version"] = 1,
@@ -168,7 +206,9 @@ public sealed class AvatarSettingsRecorder
             ["read"] = snapshot.Read,
             ["values"] = values,
             ["states"] = states,
-        }.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        };
+        if (known != null) entry["known"] = known;
+        return entry.ToJsonString(new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 
     private static readonly Regex PhotoTime = new(@"(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)[.\-](\d{3})", RegexOptions.CultureInvariant);
