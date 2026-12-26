@@ -4971,7 +4971,6 @@
   "hub.photo_settings.nothing_used": "オンのギミックはありませんでした",
   "hub.photo_settings.unused": "未使用: {names}",
   "hub.photo_settings.hidden": "技術的な値 {count} 件は写真に保存されていますが、ここには表示していません。",
-  "hub.set.hub.photo-metadata.settings": "アバターのカメラとギミックの設定も書き込む（VRChatでOSCをオンにする必要があります）",
   "hub.photo_settings.no_default": "初期値が不明: {count} 件",
   "hub.photo_settings.unlisted": "VRChatが一覧に出せないため不明: {names}",
   "chatbox.pulse.key": "APIキー",
@@ -4980,5 +4979,7 @@
   "chatbox.pulse.key_saved": "保存済み",
   "chatbox.pulse.key_remove": "削除",
   "chatbox.pulse.status.no_key": "接続するにはAPIキーを入力してください",
-  "chatbox.pulse.status.key_rejected": "HypeRateがこのAPIキーを受け付けませんでした"
+  "chatbox.pulse.status.key_rejected": "HypeRateがこのAPIキーを受け付けませんでした",
+  "hub.plugin.photo-settings.name": "写真の設定",
+  "hub.plugin.photo-settings.desc": "新しい VRChat の写真ごとにアバターのカメラとギミックの設定を書き込み、写真ウィンドウに表示します。VRChat で OSC をオンにする必要があります。"
 }

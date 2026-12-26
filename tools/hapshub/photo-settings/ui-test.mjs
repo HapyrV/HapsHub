@@ -5,6 +5,7 @@ import dgram from 'node:dgram';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { checker, cleanUp, closeMain, crashes, freshData, openMain, sleep, waitFor, waitSeen } from '../lib/harness.mjs';
 import { details, entry, photo, portrait } from './sample.mjs';
 
@@ -40,11 +41,38 @@ try {
         return answer;
     };
     const card = '.photo-detail-settings-card';
+    const cardShown = () => page.eval(`!!document.querySelector('${card}')?.getClientRects().length`);
+    const answered = () => waitFor('the plugin list from the app', () => page.eval(`window.__hubPluginsAnswered === true && hubPluginsSettled()`), 20000);
+    // The page's switch, the app's own answer and the background module all have to agree.
+    const pluginState = async () => {
+        await answered();
+        await page.eval(`window.__seen['hubPlugins'] = null; sendToCS({ action: 'hubPlugins' })`);
+        const states = (await waitSeen(page, 'hubPlugins')).states;
+        await page.eval(`hubModulesRefresh()`);
+        const module = await waitFor('the module list', () => page.json(`(typeof _hubUiSettings !== 'undefined' && _hubUiSettings || []).find(m => m.id === 'hub.photo-settings') ?? null`), 10000);
+        return { page: await page.eval(`hubPluginOn('photo-settings')`), app: states['photo-settings'], others: Object.entries(states).filter(([id, on]) => !on && id !== 'photo-settings').map(([id]) => id), module: module.enabled };
+    };
+    const isOff = s => s.page === false && s.app === false && s.module === false;
+
+    // A plugin of its own, off until someone turns it on.
+    const start = await pluginState();
+    check('a fresh install has the plugin off, and only this one', isOff(start) && start.others.length === 0, JSON.stringify(start));
+    await page.eval(`hubOpenPlugins()`);
+    const row = await page.json(`(() => { const r = document.querySelector('.hub-plugin-row[data-plugin="photo-settings"]'); return r && { on: r.querySelector('input').checked, text: r.innerText, options: !!r.querySelector('.hub-plugin-expand') }; })()`);
+    check('Settings > Plugins lists it, switched off, and says it needs OSC', row?.on === false && /OSC/.test(row.text) && !row.options, JSON.stringify(row));
+    check('its module has no second row in the general list', await page.eval(`![...document.querySelectorAll('#hubModulesList .hub-module-row[data-module="hub.photo-settings"]')].some(r => getComputedStyle(r).display !== 'none')`));
+    await page.eval(`showTab(0)`);
+    await open('sample-while-off.png', photo({ settings: portrait(), details }));
+    check('no card while the plugin is off', !(await cardShown()));
+    await page.eval(`hubPluginSet('photo-settings', true)`);
+    await answered();
+    const turnedOn = await pluginState();
+    check('switching it on starts it', turnedOn.page && turnedOn.app && turnedOn.module === true, JSON.stringify(turnedOn));
 
     const full = await open('sample-portrait.png', photo({ settings: portrait(), details }));
     check('the settings are read from the file', full.found === true && full.data.avatar.name === 'Sample Avatar', JSON.stringify(full).slice(0, 200));
     const seen = await page.json(`(() => { const c = document.querySelector('${card}'); return c && { used: [...c.querySelectorAll('.ps-used span')].map(e => e.textContent), rows: [...c.querySelectorAll('.ps-panel > .ps-group > .ps-row')].map(e => e.innerText.replace(/\\n+/g, ' | ')), warn: c.querySelector('.ps-warn')?.textContent, unsure: c.querySelector('.ps-unsure')?.textContent, title: c.querySelector('.fd-group-rep-label').innerText }; })()`).catch(() => null);
-    check('the card is in the photo window', !!seen);
+    check('the card is in the photo window', !!seen && await cardShown());
     console.log('     ', JSON.stringify(seen));
     check('gimmicks in use are named', ['VRCLens', 'ShadowField', 'Ochikage'].every(n => seen.used.includes(n)), seen.used.join());
     check('zoom is in millimetres with its default', seen.rows.some(r => /Zoom.*35 mm.*default/i.test(r)), seen.rows.join(' / '));
@@ -85,8 +113,9 @@ try {
     const old = await open('sample-old.png', photo({ details }));
     check('an older photo has no card', old.found === false && await page.eval(`!document.querySelector('${card}')`));
 
-    // A "VRChat" that sends to this app only, then a photo that turns up.
-    await page.eval(`sendToCS({ action: 'hubSetSetting', module: 'hub.photo-metadata', key: 'write', value: 'true' })`);
+    // A "VRChat" that sends to this app only, then a photo that turns up. Screenshot details stay off: this works without them.
+    const details_ = await page.json(`_hubUiSettings.find(m => m.id === 'hub.photo-metadata').settings.find(s => s.key === 'write').value`);
+    check('Screenshot details is off for this part', String(details_) === 'false', String(details_));
     await sleep(5000); // It starts to listen within one round.
     const ports = await waitFor('the app\'s own port', () => {
         const out = spawnSync('netstat', ['-ano', '-p', 'UDP'], { encoding: 'utf8' }).stdout;
@@ -117,15 +146,35 @@ try {
     check('an hour-old photo that turns up gets none', readBack(before) === null);
 
     // Turned off, a new photo stays without them.
-    await page.eval(`sendToCS({ action: 'hubSetSetting', module: 'hub.photo-metadata', key: 'settings', value: 'false' })`);
+    await page.eval(`sendToCS({ action: 'hubSetSetting', module: 'hub.photo-metadata', key: 'write', value: 'true' }); hubPluginSet('photo-settings', false)`);
+    await answered();
     await sleep(800);
     const off = shoot();
     await sleep(6000);
-    check('with the setting off a new photo gets none', readBack(off) === null);
+    check('with the plugin off a new photo gets none, also with Screenshot details on', readBack(off) === null);
+    check('switching it off hides the card in the open photo', !(await cardShown()));
     socket.close();
 
     check('no page errors', page.errors.length === 0, page.errors.join(' | '));
     check('the app exits cleanly', await closeMain(page));
+
+    // An existing install: its saved plugin list is from before this plugin, with photo details and the old switch on.
+    await sleep(1500);
+    const db = new DatabaseSync(join(dir, 'Hub', 'hub.db'));
+    const saved = JSON.parse(db.prepare(`SELECT value FROM module_settings WHERE module_id = 'hub.plugins' AND key = 'enabled'`).get().value);
+    delete saved['photo-settings'];
+    db.prepare(`UPDATE module_settings SET value = ? WHERE module_id = 'hub.plugins' AND key = 'enabled'`).run(JSON.stringify({ ...saved, eagle: false }));
+    db.prepare(`DELETE FROM module_state WHERE module_id = 'hub.photo-settings'`).run();
+    db.prepare(`INSERT OR REPLACE INTO module_settings (module_id, key, value, updated_at) VALUES ('hub.photo-metadata', 'settings', 'true', '2026-12-01T00:00:00Z')`).run();
+    db.close();
+    for (const when of ['an existing install that never heard of it', 'the start after that']) {
+        page = await openMain(dir, 9351);
+        const now = await pluginState();
+        check(`off for ${when}, other choices kept`, isOff(now) && now.others.join() === 'eagle', JSON.stringify(now));
+        check('no page errors there', page.errors.length === 0, page.errors.join(' | '));
+        await closeMain(page);
+        await sleep(1500);
+    }
     check('no crash report', crashes(dir) === 0);
 } catch (error) {
     check('the run finished', false, error.stack);

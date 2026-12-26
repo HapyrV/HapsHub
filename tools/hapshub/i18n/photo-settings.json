@@ -167,16 +167,28 @@
     "zh-CN": "{count} 个技术数值保存在照片中，但未在此列出。",
     "zh-TW": "{count} 個技術數值保存在照片中，但未在此列出。"
   },
-  "hub.set.hub.photo-metadata.settings": {
-    "en": "Also write your avatar's camera and gimmick settings (needs OSC on in VRChat)",
-    "de": "Auch die Kamera- und Gimmick-Einstellungen deines Avatars speichern (OSC muss in VRChat an sein)",
-    "es": "Guardar también los ajustes de cámara y gimmicks de tu avatar (requiere OSC activado en VRChat)",
-    "fr": "Enregistrer aussi les réglages de caméra et de gimmicks de votre avatar (OSC doit être activé dans VRChat)",
-    "ja": "アバターのカメラとギミックの設定も書き込む（VRChatでOSCをオンにする必要があります）",
-    "ko": "아바타의 카메라와 기믹 설정도 기록 (VRChat에서 OSC를 켜야 함)",
-    "ru": "Также записывать настройки камеры и гиммиков аватара (в VRChat нужен включённый OSC)",
-    "uk": "Також записувати налаштування камери та гіміків аватара (у VRChat має бути ввімкнений OSC)",
-    "zh-CN": "同时写入模型的相机和道具设置（需要在 VRChat 中开启 OSC）",
-    "zh-TW": "同時寫入虛擬形象的相機和道具設定（需要在 VRChat 中開啟 OSC）"
+  "hub.plugin.photo-settings.name": {
+    "en": "Photo settings",
+    "de": "Foto-Einstellungen",
+    "es": "Ajustes en las fotos",
+    "fr": "Réglages des photos",
+    "ja": "写真の設定",
+    "ko": "사진 설정",
+    "ru": "Настройки в фото",
+    "uk": "Налаштування у фото",
+    "zh-CN": "照片设置",
+    "zh-TW": "照片設定"
+  },
+  "hub.plugin.photo-settings.desc": {
+    "en": "Saves your avatar's camera and gimmick settings in each new VRChat photo and shows them in the photo window. Needs OSC on in VRChat.",
+    "de": "Speichert die Kamera- und Gimmick-Einstellungen deines Avatars in jedem neuen VRChat-Foto und zeigt sie im Fotofenster. OSC muss in VRChat an sein.",
+    "es": "Guarda los ajustes de cámara y gimmicks de tu avatar en cada nueva foto de VRChat y los muestra en la ventana de la foto. Requiere OSC activado en VRChat.",
+    "fr": "Enregistre les réglages de caméra et de gimmicks de votre avatar dans chaque nouvelle photo VRChat et les affiche dans la fenêtre de la photo. OSC doit être activé dans VRChat.",
+    "ja": "新しい VRChat の写真ごとにアバターのカメラとギミックの設定を書き込み、写真ウィンドウに表示します。VRChat で OSC をオンにする必要があります。",
+    "ko": "새 VRChat 사진마다 아바타의 카메라와 기믹 설정을 저장하고 사진 창에 표시합니다. VRChat에서 OSC를 켜야 합니다.",
+    "ru": "Сохраняет настройки камеры и гиммиков аватара в каждом новом фото VRChat и показывает их в окне фото. В VRChat нужен включённый OSC.",
+    "uk": "Зберігає налаштування камери та гіміків аватара в кожному новому фото VRChat і показує їх у вікні фото. У VRChat має бути ввімкнений OSC.",
+    "zh-CN": "把模型的相机和道具设置保存到每张新的 VRChat 照片中，并在照片窗口显示。需要在 VRChat 中开启 OSC。",
+    "zh-TW": "將虛擬形象的相機和道具設定儲存到每張新的 VRChat 照片中，並在照片視窗顯示。需要在 VRChat 中開啟 OSC。"
   }
 }

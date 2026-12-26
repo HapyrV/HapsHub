@@ -4,6 +4,8 @@ Built on VRCNext 2027.2.6.
 
 **New**
 - Heart rate works in HapsHub: enter your own HypeRate API key (free, from hyperate.io/api) next to your HypeRate ID in the Custom Chatbox. The key is stored encrypted on your PC.
+- **Photo settings**, a new plugin that is off by default: it saves your avatar's camera and gimmick settings (VRCLens, ShadowField and others) in each new VRChat photo, and shows them when you open the photo in HapsHub. Turn it on in Settings > Plugins. It needs OSC on in VRChat.
+- Hapsplorer: an AI filter and badge, an Owned view, trending sorts, a store filter, and sidebar sections you can fold.
 
 **New from VRCNext**
 - **Autostarts** window: the apps that start with VRChat now have their own window. HapsHub's launch switches and "Start with VR" toggles still work, and use the same list.
@@ -18,6 +20,9 @@ Built on VRCNext 2027.2.6.
 - Queue alarm can repeat until you return to HapsHub (60 seconds at most).
 - Mutual Network offers to turn on sharing if you have it off.
 - Your profile: choose whether your 18+ verification is shown (age verified accounts only).
+
+**Fixed**
+- Windows: dragging the window to the top of another monitor to maximize it could turn it black.
 
 # HapsHub 1.1.4
 

@@ -47,7 +47,12 @@ var heard = new List<(string Name, object Value)>();
 var avatars = new List<string>();
 var page = 0;
 var recorder = new AvatarSettingsRecorder(_ => new AvatarStateTracker(AvatarStateRules.Shipped));
-using var osc = new VRCNext.OscService(line => Console.WriteLine("      " + line));
+var ownQueryPort = 0;
+using var osc = new VRCNext.OscService(line =>
+{
+    Console.WriteLine("      " + line);
+    if (System.Text.RegularExpressions.Regex.Match(line, @"query :(\d+)") is { Success: true } found) ownQueryPort = int.Parse(found.Groups[1].Value);
+});
 osc.SetRecorder((n, v, at) => { lock (heard) heard.Add((n, v)); recorder.Set(n, v, at); }, (id, at) => { lock (avatars) avatars.Add(id); recorder.AvatarChanged(id, at); });
 Check("the recorder starts", osc.Start(shared: false));
 
@@ -59,8 +64,9 @@ using (var other = new UdpClient())
 }
 
 // What VRChat does: find the app, look for /avatar in its list, send to the port it names.
+// By port, not only by name: an open HapsHub advertises the same name and must not get these values.
 OSCQueryServiceProfile? app = null;
-await Until(() => { game.RefreshServices(); app = game.GetOSCQueryServices().FirstOrDefault(s => s.name == AppInfo.AppName); return app != null; }, 10);
+await Until(() => { game.RefreshServices(); app = game.GetOSCQueryServices().FirstOrDefault(s => s.name == AppInfo.AppName && s.port == ownQueryPort); return app != null; }, 10);
 Check("VRChat can find HapsHub", app != null);
 if (app == null) return 1;
 var tree = await Extensions.GetOSCTree(app.address, app.port);

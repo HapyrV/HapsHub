@@ -1061,6 +1061,17 @@ static List<string> Replay(System.Text.Json.JsonElement log, AvatarStateTracker 
 static byte[] TextEntry(string keyword, string text) =>
     System.Text.Encoding.Latin1.GetBytes(keyword).Concat(new byte[] { 0, 0, 0, 0, 0 }).Concat(System.Text.Encoding.UTF8.GetBytes(text)).ToArray();
 
+await Check("plugins: photo settings are off until someone turns them on, everything else is on", () =>
+{
+    var fresh = HubPluginsModule.Merge(HubPluginsModule.Parse("{}"));
+    Assert(fresh.Where(p => !p.Value).Select(p => p.Key).SequenceEqual(new[] { "photo-settings" }), "off by default: " + string.Join(", ", fresh.Where(p => !p.Value).Select(p => p.Key)));
+    var older = HubPluginsModule.Merge(HubPluginsModule.Parse("{\"eagle\":false,\"photo-metadata\":true}"));
+    Assert(!older["photo-settings"] && !older["eagle"] && older["photo-metadata"], "a list saved before the plugin existed must keep its choices and leave it off");
+    Assert(HubPluginsModule.Merge(HubPluginsModule.Parse("{\"photo-settings\":true}"))["photo-settings"], "switched on must stay on");
+    Assert(!new PhotoSettingsModule().EnabledByDefault, "its module must start off too");
+    return Task.CompletedTask;
+});
+
 await Check("screenshot details: a write can be read back, keeps the picture and its dates", () =>
 {
     var path = Path.Combine(Fresh("png-write"), "VRChat_test.png");

@@ -4975,7 +4975,6 @@
   "hub.photo_settings.nothing_used": "Гиммики не были включены",
   "hub.photo_settings.unused": "Не использовались: {names}",
   "hub.photo_settings.hidden": "Технические значения ({count}) хранятся в фото, но здесь не показаны.",
-  "hub.set.hub.photo-metadata.settings": "Также записывать настройки камеры и гиммиков аватара (в VRChat нужен включённый OSC)",
   "hub.photo_settings.no_default": "значение по умолчанию неизвестно: {count}",
   "hub.photo_settings.unlisted": "Неизвестно, так как VRChat не может это перечислить: {names}",
   "chatbox.pulse.key": "API-ключ",
@@ -4984,5 +4983,7 @@
   "chatbox.pulse.key_saved": "Сохранён",
   "chatbox.pulse.key_remove": "Удалить",
   "chatbox.pulse.status.no_key": "Введите API-ключ для подключения",
-  "chatbox.pulse.status.key_rejected": "HypeRate не принял этот API-ключ"
+  "chatbox.pulse.status.key_rejected": "HypeRate не принял этот API-ключ",
+  "hub.plugin.photo-settings.name": "Настройки в фото",
+  "hub.plugin.photo-settings.desc": "Сохраняет настройки камеры и гиммиков аватара в каждом новом фото VRChat и показывает их в окне фото. В VRChat нужен включённый OSC."
 }

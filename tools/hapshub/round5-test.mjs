@@ -120,7 +120,8 @@ section('plugins', async main => {
     await waitFor('the plugin list', () => visible(main, '#hubPluginsCard'));
     const rows = await main.eval(`document.querySelectorAll('#hubPluginList .hub-plugin-row').length`);
     const total = await main.eval(`HUB_PLUGINS.length`);
-    check('Settings > Plugins lists every plugin, all on', rows === total && await main.eval(`[...document.querySelectorAll('#hubPluginList input[type=checkbox]')].every(i => i.checked)`), `${rows} of ${total}`);
+    const offRows = await main.json(`[...document.querySelectorAll('#hubPluginList .hub-plugin-row')].filter(r => !r.querySelector('input[type=checkbox]').checked).map(r => r.dataset.plugin)`);
+    check('Settings > Plugins lists every plugin, all on but Photo settings', rows === total && offRows.join() === 'photo-settings', `${rows} of ${total}, off: ${offRows}`);
     check('each row says who made it', await main.eval(`/v1\\.0\\.0 by (HapsHub|VRCNext)/.test(document.querySelector('.hub-plugin-meta').textContent)`));
 
     await main.eval(`document.getElementById('hubPluginSearch').value = 'eagle'; hubPluginsSearch('eagle')`);
@@ -204,7 +205,7 @@ section('setup', async () => {
         const picked = row('picked');
         const perf = db.prepare(`SELECT value FROM module_settings WHERE module_id = 'hub.performance' AND key = 'mode'`).get()?.value;
         db.close();
-        check('the picks are saved exactly', saved.eagle === true && saved['space-flight'] === true && saved.oyasumi === false && saved['youtube-tunnel'] === false && saved['upstream-watch'] === false && saved.history === true, JSON.stringify(saved));
+        check('the picks are saved exactly', saved.eagle === true && saved['space-flight'] === true && saved.oyasumi === false && saved['youtube-tunnel'] === false && saved['upstream-watch'] === false && saved['photo-settings'] === false && saved.history === true, JSON.stringify(saved));
         check('Performance mode follows the pick, and setup remembers it asked', perf === 'false' && picked === '1', `${perf} ${picked}`);
         await setup.eval(`window.external.sendMessage(JSON.stringify({action:'windowClose'}))`).catch(() => {});
         setup.socket.close();

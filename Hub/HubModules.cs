@@ -11,6 +11,7 @@ public static class HubModules
     public static CrashRejoinModule CrashRejoin { get; } = new();
     public static OverlayEventsModule OverlayEvents { get; } = new();
     public static PhotoMetadataModule PhotoMetadata { get; } = new();
+    public static PhotoSettingsModule PhotoSettings { get; } = new();
     public static YoutubeTunnelModule YoutubeTunnel { get; } = new();
     public static AppEmbedsModule AppEmbeds { get; } = new();
     public static HubPerformanceModule Performance { get; } = new();
@@ -32,6 +33,7 @@ public static class HubModules
         CrashRejoin,
         OverlayEvents,
         PhotoMetadata,
+        PhotoSettings,
         YoutubeTunnel,
         AppEmbeds,
         Performance,

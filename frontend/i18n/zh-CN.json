@@ -4971,7 +4971,6 @@
   "hub.photo_settings.nothing_used": "没有开启任何道具",
   "hub.photo_settings.unused": "未使用：{names}",
   "hub.photo_settings.hidden": "{count} 个技术数值保存在照片中，但未在此列出。",
-  "hub.set.hub.photo-metadata.settings": "同时写入模型的相机和道具设置（需要在 VRChat 中开启 OSC）",
   "hub.photo_settings.no_default": "{count} 项的默认值未知",
   "hub.photo_settings.unlisted": "未知，因为 VRChat 无法列出：{names}",
   "chatbox.pulse.key": "API 密钥",
@@ -4980,5 +4979,7 @@
   "chatbox.pulse.key_saved": "已保存",
   "chatbox.pulse.key_remove": "移除",
   "chatbox.pulse.status.no_key": "输入 API 密钥以连接",
-  "chatbox.pulse.status.key_rejected": "HypeRate 未接受此 API 密钥"
+  "chatbox.pulse.status.key_rejected": "HypeRate 未接受此 API 密钥",
+  "hub.plugin.photo-settings.name": "照片设置",
+  "hub.plugin.photo-settings.desc": "把模型的相机和道具设置保存到每张新的 VRChat 照片中，并在照片窗口显示。需要在 VRChat 中开启 OSC。"
 }

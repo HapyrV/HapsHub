@@ -4971,7 +4971,6 @@
   "hub.photo_settings.nothing_used": "Keine Gimmicks waren an",
   "hub.photo_settings.unused": "Nicht benutzt: {names}",
   "hub.photo_settings.hidden": "{count} technische Werte stehen im Foto, werden hier aber nicht aufgeführt.",
-  "hub.set.hub.photo-metadata.settings": "Auch die Kamera- und Gimmick-Einstellungen deines Avatars speichern (OSC muss in VRChat an sein)",
   "hub.photo_settings.no_default": "{count} ohne bekannten Standardwert",
   "hub.photo_settings.unlisted": "Nicht bekannt, weil VRChat es nicht auflisten kann: {names}",
   "chatbox.pulse.key": "API-Schlüssel",
@@ -4980,5 +4979,7 @@
   "chatbox.pulse.key_saved": "Gespeichert",
   "chatbox.pulse.key_remove": "Entfernen",
   "chatbox.pulse.status.no_key": "Zum Verbinden einen API-Schlüssel eingeben",
-  "chatbox.pulse.status.key_rejected": "HypeRate hat diesen API-Schlüssel nicht akzeptiert"
+  "chatbox.pulse.status.key_rejected": "HypeRate hat diesen API-Schlüssel nicht akzeptiert",
+  "hub.plugin.photo-settings.name": "Foto-Einstellungen",
+  "hub.plugin.photo-settings.desc": "Speichert die Kamera- und Gimmick-Einstellungen deines Avatars in jedem neuen VRChat-Foto und zeigt sie im Fotofenster. OSC muss in VRChat an sein."
 }

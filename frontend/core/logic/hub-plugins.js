@@ -1,6 +1,7 @@
 // Plugins: optional features that can be switched off, like Obsidian's plugin list.
 // A plugin that's off loses its page, its buttons, its settings and its auto-start; the hub stops any background
-// module it owns. Everything is on until switched off, so nothing changes for anyone who never opens this.
+// module it owns. Everything is on until switched off, so nothing changes for anyone who never opens this; a plugin
+// with `off: true` is the other way round (the hub has the same default, OnByDefault in Hub/HubPlugins.cs).
 // Stage 1 lists what ships with HapsHub. Downloading more (stage 2) comes later.
 
 const HUB_PLUGINS = [
@@ -39,6 +40,8 @@ const HUB_PLUGINS = [
       desc: 'Extra events for the VR overlay, such as friends joining your instance.' },
     { id: 'photo-metadata', name: 'Screenshot details', by: 'HapsHub', icon: 'photo_camera', settings: [{ module: 'hub.photo-metadata' }],
       desc: 'Writes the world and the people with you into each new VRChat screenshot.' },
+    { id: 'photo-settings', name: 'Photo settings', by: 'HapsHub', icon: 'photo_filter', off: true, modules: ['hub.photo-settings'], hide: ['.photo-detail-settings-card'],
+      desc: 'Saves your avatar\'s camera and gimmick settings in each new VRChat photo and shows them in the photo window. Needs OSC on in VRChat.' },
     { id: 'vrcx', name: 'VRCX import and archive', by: 'HapsHub', icon: 'download', hide: ['.settings-nav-item[onclick*="\'vrcx\'"]', '#tab9 [data-section="vrcx"]'], section: 'vrcx',
       desc: 'Brings your VRCX history into HapsHub and keeps a full copy of it.' },
     { id: 'proxy', name: 'Proxy', by: 'HapsHub', icon: 'vpn_key', settings: [{ module: 'hub.proxy' }],
@@ -87,7 +90,7 @@ const _HUB_PLUGINS_CACHE = 'hapshub.plugins.states';
 let _hubPluginStates = (() => { try { return JSON.parse(localStorage.getItem(_HUB_PLUGINS_CACHE) || '{}'); } catch { return {}; } })();
 let _hubPluginQuery = '';
 
-function hubPluginOn(id) { return _hubPluginStates[id] !== false; }
+function hubPluginOn(id) { return _hubPluginStates[id] ?? !hubPluginById(id)?.off; }
 
 function hubPluginById(id) { return HUB_PLUGINS.find(p => p.id === id); }
 
@@ -140,7 +143,8 @@ function _hubPluginsApply() {
     for (const p of offPlugins) { try { p.onOff?.(); } catch { /* the page isn't loaded yet */ } }
     const off = [...offPlugins.flatMap(_hubPluginSelectors), ...hubPluginOffLicences().map(l => `.attrib-item[data-licence="${l}"]`)];
     // Modules that belong to a plugin are set on its own options page, not in the general Hub modules list.
-    const owned = HUB_PLUGINS.flatMap(p => (p.settings || []).map(s => s.module));
+    // `modules` names one that has no options, so the plugin's own switch is all there is.
+    const owned = HUB_PLUGINS.flatMap(p => [...(p.settings || []).map(s => s.module), ...(p.modules || [])]);
     const ownedRules = [...new Set(owned)].map(m => `#hubModulesList .hub-module-row[data-module="${m}"]`);
     style.textContent = [...(off.length ? [`${off.join(',\n')} { display: none !important; }`] : []),
         `${ownedRules.join(',\n')} { display: none !important; }`].join('\n');

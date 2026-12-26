@@ -15,7 +15,7 @@ public partial class AppShell
     /// <summary>Called once at start-up, after the Hub modules are running.</summary>
     private void HookPhotoSettings()
     {
-        HubModules.PhotoMetadata.Changed += FollowAvatarIfWanted;
+        HubModules.PhotoSettings.Changed += FollowAvatarIfWanted;
         _logWatcher.WorldChanged += (_, _) => _avatarSettings.WorldChanged(DateTime.Now);
         FollowAvatarIfWanted();
     }
@@ -26,7 +26,7 @@ public partial class AppShell
         {
             lock (_avatarFollowLock)
             {
-                var wanted = HubModules.PhotoMetadata.SettingsEnabled;
+                var wanted = HubModules.PhotoSettings.Running;
                 if (wanted == (_avatarFollow != null)) return;
                 if (!wanted)
                 {
@@ -90,7 +90,7 @@ public partial class AppShell
     /// <summary>The settings entry for a photo that was just taken, or null when it shouldn't get one.</summary>
     private async Task<string?> PhotoSettingsForAsync(string path)
     {
-        if (!HubModules.PhotoMetadata.SettingsEnabled) return null;
+        if (!HubModules.PhotoSettings.Running) return null;
         // Only new photos: an older one that turns up in the folder was taken with settings nobody knows any more.
         if (AvatarSettingsRecorder.TakenAt(Path.GetFileName(path)) is not { } taken || (DateTime.Now - taken).Duration() > TimeSpan.FromMinutes(2)) return null;
         try

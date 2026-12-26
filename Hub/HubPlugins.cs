@@ -3,11 +3,13 @@ using System.Text.Json;
 namespace HapsHub.Core;
 
 /// <summary>A plugin as the hub sees it: the background modules it owns. The page holds everything else about it.</summary>
-public sealed record HubPlugin(string Id, IReadOnlyList<string> Modules, bool OnForNewUsers = true);
+/// <param name="OnForNewUsers">What setup leaves it at when the new user didn't say.</param>
+/// <param name="OnByDefault">What it is until someone switches it. The page has the same default (off: true in hub-plugins.js).</param>
+public sealed record HubPlugin(string Id, IReadOnlyList<string> Modules, bool OnForNewUsers = true, bool OnByDefault = true);
 
 /// <summary>
-/// Which optional features are switched on. Every plugin is on until someone turns it off, so an existing install
-/// keeps working as before. A new install picks them in setup ("what do you use?"), which also decides
+/// Which optional features are switched on. A plugin is on until someone turns it off, so an existing install
+/// keeps working as before; the few with OnByDefault: false are off until someone turns them on. A new install picks them in setup ("what do you use?"), which also decides
 /// Performance mode. Turning a plugin off stops the background modules it owns; the page hides the rest.
 /// </summary>
 public sealed class HubPluginsModule : IHubModule
@@ -23,6 +25,8 @@ public sealed class HubPluginsModule : IHubModule
         new("crash-rejoin", new[] { "hub.crash-rejoin" }),
         new("overlay-events", new[] { "hub.overlay-events" }),
         new("photo-metadata", new[] { "hub.photo-metadata" }),
+        // Listens to VRChat's OSC all the time, so only for whoever asks for it.
+        new("photo-settings", new[] { PhotoSettingsModule.ModuleId }, OnForNewUsers: false, OnByDefault: false),
         new("vrcx", new[] { "hub.vrcx-history" }),
         new("spacecal", new[] { "hub.steam-branch" }),
         // Watches VRCNext, VRCX and Space Calibrator for new commits: for whoever maintains HapsHub, not its users.
@@ -66,7 +70,7 @@ public sealed class HubPluginsModule : IHubModule
 
     public IReadOnlyList<HubSettingDefinition> Settings { get; } = new[]
     {
-        // A JSON map of plugin id to true or false. A plugin that isn't in it is on.
+        // A JSON map of plugin id to true or false. A plugin that isn't in it has its default.
         new HubSettingDefinition(EnabledKey, "Plugins switched on or off", HubSettingKind.Hidden, "{}"),
         new HubSettingDefinition(PickedKey, "Plugins were picked in setup", HubSettingKind.Hidden, ""),
     };
@@ -91,7 +95,7 @@ public sealed class HubPluginsModule : IHubModule
     /// <summary>Every plugin with whether it's on. Plugins this version doesn't know are dropped.</summary>
     public IReadOnlyDictionary<string, bool> States() => Merge(Parse(_context?.GetSetting(EnabledKey)));
 
-    public bool IsOn(string id) => !States().TryGetValue(id, out var on) || on;
+    public bool IsOn(string id) => States().TryGetValue(id, out var on) ? on : Find(id)?.OnByDefault ?? true;
 
     public bool Picked => _context?.GetSetting(PickedKey) == "1";
 
@@ -131,7 +135,7 @@ public sealed class HubPluginsModule : IHubModule
     }
 
     public static Dictionary<string, bool> Merge(IReadOnlyDictionary<string, bool> saved) =>
-        Catalog.ToDictionary(p => p.Id, p => !saved.TryGetValue(p.Id, out var on) || on);
+        Catalog.ToDictionary(p => p.Id, p => saved.TryGetValue(p.Id, out var on) ? on : p.OnByDefault);
 
     public static string Serialize(IReadOnlyDictionary<string, bool> states) =>
         JsonSerializer.Serialize(states.OrderBy(s => s.Key, StringComparer.Ordinal).ToDictionary(s => s.Key, s => s.Value));

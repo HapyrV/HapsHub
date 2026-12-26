@@ -83,9 +83,11 @@ public partial class AppShell
 
     /// <summary>Called once a new screenshot's people are known. The game may still hold the file, so it waits and retries.</summary>
     /// <param name="metadata">Null when nothing is known about the world and people. The avatar's settings still go in.</param>
+    /// <remarks>Screenshot details and Photo settings are separate plugins: either one writes its part without the other.</remarks>
     internal void WritePhotoMetadata(string path, PhotoMetadata? metadata)
     {
-        if (!HubModules.PhotoMetadata.WriteEnabled || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return;
+        if (!HubModules.PhotoMetadata.WriteEnabled) metadata = null;
+        if ((metadata == null && !HubModules.PhotoSettings.Running) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return;
         _ = Task.Run(async () =>
         {
             var settings = await PhotoSettingsForAsync(path);
