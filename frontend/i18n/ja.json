@@ -4958,5 +4958,12 @@
   "context_menu.friend.timeline_show": "タイムラインに表示",
   "network.sharing.title": "共通のフレンドがオフです",
   "network.sharing.body": "VRChatの共通のつながりの設定がオフのため、共通のフレンドが表示されません。オンにすると、他の人にも共通のフレンドが表示されます。",
-  "network.sharing.enable": "オンにする"
+  "network.sharing.enable": "オンにする",
+  "chatbox.pulse.key": "APIキー",
+  "chatbox.pulse.key_hint": "HypeRateにはAPIキーが必要です。無料で、このPCに暗号化して保存されます。",
+  "chatbox.pulse.key_get": "キーを申請",
+  "chatbox.pulse.key_saved": "保存済み",
+  "chatbox.pulse.key_remove": "削除",
+  "chatbox.pulse.status.no_key": "接続するにはAPIキーを入力してください",
+  "chatbox.pulse.status.key_rejected": "HypeRateがこのAPIキーを受け付けませんでした"
 }

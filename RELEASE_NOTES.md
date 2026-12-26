@@ -2,6 +2,9 @@
 
 Built on VRCNext 2027.2.6.
 
+**New**
+- Heart rate works in HapsHub: enter your own HypeRate API key (free, from hyperate.io/api) next to your HypeRate ID in the Custom Chatbox. The key is stored encrypted on your PC.
+
 **New from VRCNext**
 - **Autostarts** window: the apps that start with VRChat now have their own window. HapsHub's launch switches and "Start with VR" toggles still work, and use the same list.
 - Stores for groups and worlds.

@@ -4964,5 +4964,12 @@
   "context_menu.friend.timeline_show": "Показувати у стрічці",
   "network.sharing.title": "Спільних друзів вимкнено",
   "network.sharing.body": "Налаштування спільних зв'язків у VRChat вимкнено, тому VRChat не показує спільних друзів. Якщо ввімкнути його, інші теж бачитимуть ваших спільних друзів.",
-  "network.sharing.enable": "Увімкнути"
+  "network.sharing.enable": "Увімкнути",
+  "chatbox.pulse.key": "API-ключ",
+  "chatbox.pulse.key_hint": "Для HypeRate потрібен API-ключ. Він безкоштовний і зберігається на цьому комп'ютері зашифрованим.",
+  "chatbox.pulse.key_get": "Запросити ключ",
+  "chatbox.pulse.key_saved": "Збережено",
+  "chatbox.pulse.key_remove": "Видалити",
+  "chatbox.pulse.status.no_key": "Введіть API-ключ для підключення",
+  "chatbox.pulse.status.key_rejected": "HypeRate не прийняв цей API-ключ"
 }

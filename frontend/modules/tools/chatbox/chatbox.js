@@ -520,17 +520,31 @@ function _cbInitLineOrderDrag() {
 
 let hypeRateBpm = 0;
 
+// The app never sends the key back, so the field only shows whether one is saved.
+function saveHypeRateKey(value, remove) {
+    const key = String(value || '').trim();
+    if (!key && !remove) return;
+    sendToCS({ action: 'hypeRateSetKey', key });
+    const field = document.getElementById('cbHypeRateKey');
+    if (field) field.value = '';
+}
+
 function handleHypeRateState(p) {
     const on  = !!(p && p.connected);
     const bpm = (p && p.bpm) || 0;
     hypeRateBpm = bpm;
+    const keyField = document.getElementById('cbHypeRateKey');
+    if (keyField) keyField.placeholder = p && p.ownKey ? t('chatbox.pulse.key_saved', 'Saved') : '';
+    const keyRemove = document.getElementById('cbHypeRateKeyRemove');
+    if (keyRemove) keyRemove.style.display = p && p.ownKey ? '' : 'none';
     const dot = document.getElementById('cbPulseDot');
     const txt = document.getElementById('cbPulseStatus');
     if (!dot || !txt) return;
     dot.className = 'sf-dot ' + (on ? 'online' : 'offline');
-    if (p && p.available === false) txt.textContent = t('chatbox.pulse.status.unavailable', 'Not available in this build');
+    if (p && p.available === false) txt.textContent = t('chatbox.pulse.status.no_key', 'Enter an API key to connect');
     else if (on && bpm > 0)         txt.textContent = tf('chatbox.pulse.status.bpm', { bpm }, bpm + ' BPM');
     else if (on)                    txt.textContent = t('chatbox.pulse.status.waiting', 'Connected, waiting for data');
+    else if (p && p.error === 'key_rejected') txt.textContent = t('chatbox.pulse.status.key_rejected', 'HypeRate did not accept this API key');
     else if (p && p.error)          txt.textContent = p.error;
     else                            txt.textContent = t('chatbox.pulse.status.off', 'Not connected');
 }

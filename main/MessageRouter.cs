@@ -3305,6 +3305,7 @@ public partial class AppShell
                 case "oscSend":
                 case "oscSendRaw":
                 case "hypeRateGetState":
+                case "hypeRateSetKey":
                 case "weatherGetState":
                 case "oscSetTabVisible":
                 case "oscEnableOutputs":

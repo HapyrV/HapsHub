@@ -4958,5 +4958,12 @@
   "context_menu.friend.timeline_show": "Afficher dans la chronologie",
   "network.sharing.title": "Les amis en commun sont désactivés",
   "network.sharing.body": "Ton réglage VRChat des connexions partagées est désactivé, donc VRChat ne te montre pas les amis en commun. En l'activant, les autres verront aussi vos amis en commun.",
-  "network.sharing.enable": "Activer"
+  "network.sharing.enable": "Activer",
+  "chatbox.pulse.key": "Clé API",
+  "chatbox.pulse.key_hint": "HypeRate nécessite une clé API. Elle est gratuite et reste chiffrée sur cet ordinateur.",
+  "chatbox.pulse.key_get": "Demander une clé",
+  "chatbox.pulse.key_saved": "Enregistrée",
+  "chatbox.pulse.key_remove": "Supprimer",
+  "chatbox.pulse.status.no_key": "Saisissez une clé API pour vous connecter",
+  "chatbox.pulse.status.key_rejected": "HypeRate a refusé cette clé API"
 }

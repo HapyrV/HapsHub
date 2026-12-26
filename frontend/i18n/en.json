@@ -4968,5 +4968,12 @@
   "context_menu.friend.timeline_show": "Show in Timeline",
   "network.sharing.title": "Mutual friends are off",
   "network.sharing.body": "Your VRChat setting Shared Connections is off, so VRChat won't tell you who your friends have in common. Turning it on also lets others see your mutual friends.",
-  "network.sharing.enable": "Turn on"
+  "network.sharing.enable": "Turn on",
+  "chatbox.pulse.key": "API key",
+  "chatbox.pulse.key_hint": "HypeRate needs an API key. It is free, and stays encrypted on this computer.",
+  "chatbox.pulse.key_get": "Request a key",
+  "chatbox.pulse.key_saved": "Saved",
+  "chatbox.pulse.key_remove": "Remove",
+  "chatbox.pulse.status.no_key": "Enter an API key to connect",
+  "chatbox.pulse.status.key_rejected": "HypeRate did not accept this API key"
 }

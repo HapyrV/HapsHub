@@ -4962,5 +4962,12 @@
   "context_menu.friend.timeline_show": "Показывать в ленте",
   "network.sharing.title": "Общие друзья отключены",
   "network.sharing.body": "Настройка общих связей в VRChat выключена, поэтому VRChat не показывает общих друзей. Если включить её, другие тоже увидят ваших общих друзей.",
-  "network.sharing.enable": "Включить"
+  "network.sharing.enable": "Включить",
+  "chatbox.pulse.key": "API-ключ",
+  "chatbox.pulse.key_hint": "Для HypeRate нужен API-ключ. Он бесплатный и хранится на этом компьютере в зашифрованном виде.",
+  "chatbox.pulse.key_get": "Запросить ключ",
+  "chatbox.pulse.key_saved": "Сохранён",
+  "chatbox.pulse.key_remove": "Удалить",
+  "chatbox.pulse.status.no_key": "Введите API-ключ для подключения",
+  "chatbox.pulse.status.key_rejected": "HypeRate не принял этот API-ключ"
 }

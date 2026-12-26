@@ -4958,5 +4958,12 @@
   "context_menu.friend.timeline_show": "在時間軸顯示",
   "network.sharing.title": "共同好友已關閉",
   "network.sharing.body": "你的 VRChat 共同聯繫設定已關閉,因此 VRChat 不會顯示共同好友。開啟後,其他人也能看到你們的共同好友。",
-  "network.sharing.enable": "開啟"
+  "network.sharing.enable": "開啟",
+  "chatbox.pulse.key": "API 金鑰",
+  "chatbox.pulse.key_hint": "HypeRate 需要 API 金鑰。金鑰免費，並加密儲存在這台電腦上。",
+  "chatbox.pulse.key_get": "申請金鑰",
+  "chatbox.pulse.key_saved": "已儲存",
+  "chatbox.pulse.key_remove": "移除",
+  "chatbox.pulse.status.no_key": "輸入 API 金鑰以連線",
+  "chatbox.pulse.status.key_rejected": "HypeRate 未接受此 API 金鑰"
 }

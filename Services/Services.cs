@@ -497,6 +497,9 @@ public class AppSettings
     public List<string> CbLineOrder { get; set; } = new() { "time", "media", "stats", "pulse", "weather", "window", "custom" };
     public bool CbShowPulse { get; set; }
     public string CbHypeRateId { get; set; } = "";
+    // The user's own HypeRate API key, encrypted on disk like the account passwords and never sent to the page.
+    public string CbHypeRateApiKeyEnc { get; set; } = "";
+    [JsonIgnore] public string CbHypeRateApiKey { get; set; } = "";
     public bool CbAfHeartRate { get; set; }
     public string CbPulseFormat { get; set; } = "\U0001F49A {bpm} BPM";
     public bool CbShowWindow { get; set; }
@@ -992,6 +995,7 @@ public class AppSettings
                 s.VrcPassword        = Unprotect(s.VrcPasswordEnc);
                 s.VrcAuthCookie      = Unprotect(s.VrcAuthCookieEnc);
                 s.VrcTwoFactorCookie = Unprotect(s.VrcTwoFactorCookieEnc);
+                s.CbHypeRateApiKey   = Unprotect(s.CbHypeRateApiKeyEnc);
 
                 if (!Helpers.PathSafety.IsSafeVrcPath(s.VrcPath)) s.VrcPath = "";
                 s.WatchFolders = Helpers.PathSafety.FilterWatchFolders(s.WatchFolders);
@@ -1014,6 +1018,7 @@ public class AppSettings
                 acc.AuthCookieEnc      = Protect(acc.AuthCookie);
                 acc.TwoFactorCookieEnc = Protect(acc.TwoFactorCookie);
             }
+            CbHypeRateApiKeyEnc = Protect(CbHypeRateApiKey);
             // Wipe legacy fields so they are removed from JSON after migration.
             VrcUsername           = "";
             VrcPasswordEnc        = "";
