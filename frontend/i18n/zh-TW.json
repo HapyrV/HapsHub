@@ -4973,5 +4973,12 @@
   "hub.photo_settings.hidden": "{count} 個技術數值保存在照片中，但未在此列出。",
   "hub.set.hub.photo-metadata.settings": "同時寫入虛擬形象的相機和道具設定（需要在 VRChat 中開啟 OSC）",
   "hub.photo_settings.no_default": "{count} 項的預設值不明",
-  "hub.photo_settings.unlisted": "不明，因為 VRChat 無法列出：{names}"
+  "hub.photo_settings.unlisted": "不明，因為 VRChat 無法列出：{names}",
+  "chatbox.pulse.key": "API 金鑰",
+  "chatbox.pulse.key_hint": "HypeRate 需要 API 金鑰。金鑰免費，並加密儲存在這台電腦上。",
+  "chatbox.pulse.key_get": "申請金鑰",
+  "chatbox.pulse.key_saved": "已儲存",
+  "chatbox.pulse.key_remove": "移除",
+  "chatbox.pulse.status.no_key": "輸入 API 金鑰以連線",
+  "chatbox.pulse.status.key_rejected": "HypeRate 未接受此 API 金鑰"
 }

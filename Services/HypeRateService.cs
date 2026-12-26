@@ -7,7 +7,11 @@ namespace VRCNext.Services;
 
 public sealed class HypeRateService : IDisposable
 {
-    private const string WsBase = "wss://app.hyperate.io/ws/";
+    public const string KeyRejected = "key_rejected";
+
+    private static readonly string WsBase = ResolveBase();
+    // HypeRate answers 401 to a handshake without an Origin header, even when the key is right.
+    private const string Origin = "https://github.com";
     private const int PingIntervalSec = 15;
     private const int StaleSeconds = 60;
     private const int MaxBackoffSec = 60;
@@ -16,6 +20,7 @@ public sealed class HypeRateService : IDisposable
     private CancellationTokenSource? _cts;
     private bool _running;
     private string _deviceId = "";
+    private string _apiKey   = "";
 
     public int    CurrentBpm  { get; private set; }
     public bool   IsConnected { get; private set; }
@@ -26,16 +31,27 @@ public sealed class HypeRateService : IDisposable
 
     public HypeRateService(Action<string> log) => _log = log;
 
+    // Tests point this at a stand-in server. Only this computer is accepted, so the key can't be sent elsewhere.
+    private static string ResolveBase()
+    {
+        var custom = Environment.GetEnvironmentVariable("HAPSHUB_HYPERATE_URL");
+        return Uri.TryCreate(custom, UriKind.Absolute, out var uri) && uri.Scheme == "ws" && uri.IsLoopback
+            ? custom!
+            : "wss://app.hyperate.io/ws/";
+    }
+
     public bool HasFreshData => CurrentBpm > 0 && (DateTime.UtcNow - _lastBeatUtc).TotalSeconds <= StaleSeconds;
 
     public void Start(string deviceId, string apiKey)
     {
         deviceId = (deviceId ?? "").Trim();
-        if (_running && deviceId == _deviceId) return;
+        apiKey   = (apiKey ?? "").Trim();
+        if (_running && deviceId == _deviceId && apiKey == _apiKey) return;
         Stop();
-        if (string.IsNullOrEmpty(deviceId) || string.IsNullOrWhiteSpace(apiKey)) return;
+        if (string.IsNullOrEmpty(deviceId) || string.IsNullOrEmpty(apiKey)) return;
 
         _deviceId = deviceId;
+        _apiKey   = apiKey;
         _running  = true;
         _cts      = new CancellationTokenSource();
         LastError = "";
@@ -48,6 +64,7 @@ public sealed class HypeRateService : IDisposable
         try { _cts?.Cancel(); } catch { }
         _cts?.Dispose();
         _cts = null;
+        LastError = "";
         if (IsConnected || CurrentBpm != 0)
         {
             IsConnected  = false;
@@ -64,6 +81,9 @@ public sealed class HypeRateService : IDisposable
         while (_running && !ct.IsCancellationRequested)
         {
             using var ws = new ClientWebSocket();
+            ws.Options.SetRequestHeader("Origin", Origin);
+            ws.Options.CollectHttpResponseDetails = true;
+            var connectedAt = DateTime.MaxValue;
             try
             {
                 var url = WsBase + Uri.EscapeDataString(_deviceId) + "?token=" + Uri.EscapeDataString(apiKey);
@@ -72,7 +92,7 @@ public sealed class HypeRateService : IDisposable
                 IsConnected = true;
                 LastError   = "";
                 StateChanged?.Invoke();
-                delaySec = 1;
+                connectedAt = DateTime.UtcNow;
 
                 await SendAsync(ws, new JObject
                 {
@@ -89,8 +109,18 @@ public sealed class HypeRateService : IDisposable
             catch (OperationCanceledException) { break; }
             catch (Exception ex)
             {
+                if (ct.IsCancellationRequested) break;
+                if (ws.HttpStatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+                {
+                    // Trying again can't help. _running stays set, so only a new ID or key starts another attempt.
+                    LastError = KeyRejected;
+                    _log("[HypeRate] The API key was not accepted");
+                    StateChanged?.Invoke();
+                    return;
+                }
                 LastError = ex.Message;
                 _log($"[HypeRate] Connect error: {ex.Message}");
+                StateChanged?.Invoke();
             }
 
             if (ct.IsCancellationRequested) break;
@@ -101,6 +131,8 @@ public sealed class HypeRateService : IDisposable
             }
             if (!_running) break;
 
+            // Only a connection that lasted resets the wait, so a server that drops us at once isn't hammered.
+            if (connectedAt != DateTime.MaxValue && (DateTime.UtcNow - connectedAt).TotalSeconds > MaxBackoffSec) delaySec = 1;
             try { await Task.Delay(TimeSpan.FromSeconds(delaySec), ct); }
             catch (OperationCanceledException) { break; }
             delaySec = Math.Min(delaySec * 2, MaxBackoffSec);
@@ -114,6 +146,12 @@ public sealed class HypeRateService : IDisposable
             try { await Task.Delay(TimeSpan.FromSeconds(PingIntervalSec), ct); }
             catch (OperationCanceledException) { return; }
             if (ws.State != WebSocketState.Open) return;
+            // The watch stopped sending: tell the page, or it keeps showing the last value.
+            if (CurrentBpm > 0 && !HasFreshData)
+            {
+                CurrentBpm = 0;
+                StateChanged?.Invoke();
+            }
             try
             {
                 await SendAsync(ws, new JObject

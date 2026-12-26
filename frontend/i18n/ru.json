@@ -4977,5 +4977,12 @@
   "hub.photo_settings.hidden": "Технические значения ({count}) хранятся в фото, но здесь не показаны.",
   "hub.set.hub.photo-metadata.settings": "Также записывать настройки камеры и гиммиков аватара (в VRChat нужен включённый OSC)",
   "hub.photo_settings.no_default": "значение по умолчанию неизвестно: {count}",
-  "hub.photo_settings.unlisted": "Неизвестно, так как VRChat не может это перечислить: {names}"
+  "hub.photo_settings.unlisted": "Неизвестно, так как VRChat не может это перечислить: {names}",
+  "chatbox.pulse.key": "API-ключ",
+  "chatbox.pulse.key_hint": "Для HypeRate нужен API-ключ. Он бесплатный и хранится на этом компьютере в зашифрованном виде.",
+  "chatbox.pulse.key_get": "Запросить ключ",
+  "chatbox.pulse.key_saved": "Сохранён",
+  "chatbox.pulse.key_remove": "Удалить",
+  "chatbox.pulse.status.no_key": "Введите API-ключ для подключения",
+  "chatbox.pulse.status.key_rejected": "HypeRate не принял этот API-ключ"
 }

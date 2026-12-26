@@ -4973,5 +4973,12 @@
   "hub.photo_settings.hidden": "技術的な値 {count} 件は写真に保存されていますが、ここには表示していません。",
   "hub.set.hub.photo-metadata.settings": "アバターのカメラとギミックの設定も書き込む（VRChatでOSCをオンにする必要があります）",
   "hub.photo_settings.no_default": "初期値が不明: {count} 件",
-  "hub.photo_settings.unlisted": "VRChatが一覧に出せないため不明: {names}"
+  "hub.photo_settings.unlisted": "VRChatが一覧に出せないため不明: {names}",
+  "chatbox.pulse.key": "APIキー",
+  "chatbox.pulse.key_hint": "HypeRateにはAPIキーが必要です。無料で、このPCに暗号化して保存されます。",
+  "chatbox.pulse.key_get": "キーを申請",
+  "chatbox.pulse.key_saved": "保存済み",
+  "chatbox.pulse.key_remove": "削除",
+  "chatbox.pulse.status.no_key": "接続するにはAPIキーを入力してください",
+  "chatbox.pulse.status.key_rejected": "HypeRateがこのAPIキーを受け付けませんでした"
 }

@@ -1,0 +1,86 @@
+{
+  "chatbox.pulse.key": {
+    "en": "API key",
+    "de": "API-Schlüssel",
+    "es": "Clave API",
+    "fr": "Clé API",
+    "ja": "APIキー",
+    "ko": "API 키",
+    "ru": "API-ключ",
+    "uk": "API-ключ",
+    "zh-CN": "API 密钥",
+    "zh-TW": "API 金鑰"
+  },
+  "chatbox.pulse.key_hint": {
+    "en": "HypeRate needs an API key. It is free, and stays encrypted on this computer.",
+    "de": "HypeRate braucht einen API-Schlüssel. Er ist kostenlos und bleibt verschlüsselt auf diesem Computer.",
+    "es": "HypeRate necesita una clave API. Es gratuita y se guarda cifrada en este equipo.",
+    "fr": "HypeRate nécessite une clé API. Elle est gratuite et reste chiffrée sur cet ordinateur.",
+    "ja": "HypeRateにはAPIキーが必要です。無料で、このPCに暗号化して保存されます。",
+    "ko": "HypeRate에는 API 키가 필요합니다. 무료이며 이 컴퓨터에 암호화되어 저장됩니다.",
+    "ru": "Для HypeRate нужен API-ключ. Он бесплатный и хранится на этом компьютере в зашифрованном виде.",
+    "uk": "Для HypeRate потрібен API-ключ. Він безкоштовний і зберігається на цьому комп'ютері зашифрованим.",
+    "zh-CN": "HypeRate 需要 API 密钥。密钥免费，并加密保存在这台电脑上。",
+    "zh-TW": "HypeRate 需要 API 金鑰。金鑰免費，並加密儲存在這台電腦上。"
+  },
+  "chatbox.pulse.key_get": {
+    "en": "Request a key",
+    "de": "Schlüssel anfordern",
+    "es": "Solicitar una clave",
+    "fr": "Demander une clé",
+    "ja": "キーを申請",
+    "ko": "키 신청",
+    "ru": "Запросить ключ",
+    "uk": "Запросити ключ",
+    "zh-CN": "申请密钥",
+    "zh-TW": "申請金鑰"
+  },
+  "chatbox.pulse.key_saved": {
+    "en": "Saved",
+    "de": "Gespeichert",
+    "es": "Guardada",
+    "fr": "Enregistrée",
+    "ja": "保存済み",
+    "ko": "저장됨",
+    "ru": "Сохранён",
+    "uk": "Збережено",
+    "zh-CN": "已保存",
+    "zh-TW": "已儲存"
+  },
+  "chatbox.pulse.key_remove": {
+    "en": "Remove",
+    "de": "Entfernen",
+    "es": "Quitar",
+    "fr": "Supprimer",
+    "ja": "削除",
+    "ko": "제거",
+    "ru": "Удалить",
+    "uk": "Видалити",
+    "zh-CN": "移除",
+    "zh-TW": "移除"
+  },
+  "chatbox.pulse.status.no_key": {
+    "en": "Enter an API key to connect",
+    "de": "Zum Verbinden einen API-Schlüssel eingeben",
+    "es": "Introduce una clave API para conectar",
+    "fr": "Saisissez une clé API pour vous connecter",
+    "ja": "接続するにはAPIキーを入力してください",
+    "ko": "연결하려면 API 키를 입력하세요",
+    "ru": "Введите API-ключ для подключения",
+    "uk": "Введіть API-ключ для підключення",
+    "zh-CN": "输入 API 密钥以连接",
+    "zh-TW": "輸入 API 金鑰以連線"
+  },
+  "chatbox.pulse.status.key_rejected": {
+    "en": "HypeRate did not accept this API key",
+    "de": "HypeRate hat diesen API-Schlüssel nicht akzeptiert",
+    "es": "HypeRate no aceptó esta clave API",
+    "fr": "HypeRate a refusé cette clé API",
+    "ja": "HypeRateがこのAPIキーを受け付けませんでした",
+    "ko": "HypeRate가 이 API 키를 거부했습니다",
+    "ru": "HypeRate не принял этот API-ключ",
+    "uk": "HypeRate не прийняв цей API-ключ",
+    "zh-CN": "HypeRate 未接受此 API 密钥",
+    "zh-TW": "HypeRate 未接受此 API 金鑰"
+  }
+}

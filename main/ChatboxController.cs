@@ -304,6 +304,16 @@ public class ChatboxController : IDisposable
                     SendHypeRateState();
                 break;
 
+            case "hypeRateSetKey":
+                _core.Settings.CbHypeRateApiKey = msg["key"]?.ToString().Trim() ?? "";
+                _core.Settings.Save();
+                _core.SendToJS("toast", _core.Settings.LastSaveError != null
+                    ? new { ok = false, msg = "Failed to save this setting, please report this error" }
+                    : new { ok = true, msg = "Saved" });
+                _hypeRate?.Stop();
+                ApplyHypeRate((_core.Settings.CbShowPulse && _chatbox?.Enabled == true) || _core.Settings.CbAfHeartRate, _core.Settings.CbHypeRateId);
+                break;
+
             case "weatherGetState":
                 SendWeatherState();
                 break;
@@ -402,9 +412,14 @@ public class ChatboxController : IDisposable
 
     private HypeRateService? _hypeRate;
 
+    // The user's own key wins over one built into the app. HapsHub's own builds have none.
+    private string HypeRateKey => string.IsNullOrWhiteSpace(_core.Settings.CbHypeRateApiKey)
+        ? BuildSecrets.HypeRateApiKey
+        : _core.Settings.CbHypeRateApiKey;
+
     private void ApplyHypeRate(bool wanted, string deviceId)
     {
-        if (!wanted || string.IsNullOrWhiteSpace(deviceId) || string.IsNullOrWhiteSpace(BuildSecrets.HypeRateApiKey))
+        if (!wanted || string.IsNullOrWhiteSpace(deviceId) || string.IsNullOrWhiteSpace(HypeRateKey))
         {
             _hypeRate?.Stop();
             SendHypeRateState();
@@ -415,7 +430,7 @@ public class ChatboxController : IDisposable
             _hypeRate = new HypeRateService(s => Invoke(() => _core.SendToJS("log", new { msg = s, color = "sec" })));
             _hypeRate.StateChanged += () => Invoke(SendHypeRateState);
         }
-        _hypeRate.Start(deviceId, BuildSecrets.HypeRateApiKey);
+        _hypeRate.Start(deviceId, HypeRateKey);
         SendHypeRateState();
     }
 
@@ -426,7 +441,8 @@ public class ChatboxController : IDisposable
             connected = _hypeRate?.IsConnected ?? false,
             bpm       = (_hypeRate?.HasFreshData ?? false) ? _hypeRate!.CurrentBpm : 0,
             error     = _hypeRate?.LastError ?? "",
-            available = !string.IsNullOrWhiteSpace(BuildSecrets.HypeRateApiKey),
+            available = !string.IsNullOrWhiteSpace(HypeRateKey),
+            ownKey    = !string.IsNullOrWhiteSpace(_core.Settings.CbHypeRateApiKey),
         });
     }
 

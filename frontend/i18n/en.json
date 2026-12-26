@@ -4983,5 +4983,12 @@
   "hub.photo_settings.hidden": "{count} technical values are kept in the photo but not listed.",
   "hub.set.hub.photo-metadata.settings": "Also write your avatar's camera and gimmick settings (needs OSC on in VRChat)",
   "hub.photo_settings.no_default": "{count} with no known default",
-  "hub.photo_settings.unlisted": "Not known, because VRChat cannot list it: {names}"
+  "hub.photo_settings.unlisted": "Not known, because VRChat cannot list it: {names}",
+  "chatbox.pulse.key": "API key",
+  "chatbox.pulse.key_hint": "HypeRate needs an API key. It is free, and stays encrypted on this computer.",
+  "chatbox.pulse.key_get": "Request a key",
+  "chatbox.pulse.key_saved": "Saved",
+  "chatbox.pulse.key_remove": "Remove",
+  "chatbox.pulse.status.no_key": "Enter an API key to connect",
+  "chatbox.pulse.status.key_rejected": "HypeRate did not accept this API key"
 }
